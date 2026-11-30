@@ -76,6 +76,13 @@ html:not(.ed-admin) [data-testid="stMain"]{margin-left:0!important;padding-left:
 """
 st.html(CHROME)
 
+# The embedded dashboard iframe polls this marker to learn when a live refresh
+# has actually finished. st.html() strips <script> tags, but static HTML stays.
+refresh_marker = st.empty()
+REFRESH_MARKER_DONE = '<div id="edRefreshMarker" data-ed-refresh-state="done" style="display:none"></div>'
+REFRESH_MARKER_RUNNING = '<div id="edRefreshMarker" data-ed-refresh-state="running" style="display:none"></div>'
+refresh_marker.html(REFRESH_MARKER_DONE)
+
 
 def live_build_data():
     """Call the fastest build_data supported by the deployed backend.py."""
@@ -179,17 +186,32 @@ window.__PAYLOAD_GZ__ = "__PAYLOAD__";
     }
     if (s.indexOf('/api/refresh') === 0) {
       var refreshActive = false;
+      var sawRunning = false;
+      var pollTimer = null;
+      const finishRefresh = function () {
+        if (!refreshActive) return;
+        refreshActive = false;
+        if (pollTimer !== null) clearInterval(pollTimer);
+        if (P) {
+          P.release();
+          P.set('Dashboard updated', 100);
+          P.hide();
+        }
+      };
       if (P) {
         P.hold();
         P.show('Fetching from Google Drive…', 20000);
         refreshActive = true;
-        setTimeout(function () {
-          if (refreshActive && P) {
-            refreshActive = false;
-            P.release();
-            P.hide();
-          }
-        }, 245000);
+        const host = (window.parent && window.parent.document) ? window.parent : window;
+        pollTimer = setInterval(function () {
+          try {
+            const marker = host.document.getElementById('edRefreshMarker');
+            const state = marker && marker.getAttribute('data-ed-refresh-state');
+            if (state === 'running') sawRunning = true;
+            if (sawRunning && state === 'done') finishRefresh();
+          } catch (e) {}
+        }, 300);
+        setTimeout(finishRefresh, 245000);
       }
       // The iframe cannot navigate its Streamlit parent, but it can click the
       // same-origin refresh button in the sidebar. Keep that helper hidden.
@@ -201,19 +223,11 @@ window.__PAYLOAD_GZ__ = "__PAYLOAD__";
         if (helper) helper.click();
         else {
           console.error('Streamlit refresh helper button not found');
-          if (P && refreshActive) {
-            refreshActive = false;
-            P.release();
-            P.hide();
-          }
+          finishRefresh();
         }
       } catch (e) {
         console.error(e);
-        if (P && refreshActive) {
-          refreshActive = false;
-          P.release();
-          P.hide();
-        }
+        finishRefresh();
       }
       return Promise.resolve({
         status: 200, ok: true,
@@ -246,6 +260,7 @@ refresh_clicked = st.button("↻ Refresh data (live)", key="live_refresh")
 if refresh_clicked:
     # Check Drive for changes and download only what changed. Never force a
     # full re-download from the UI; that can take many minutes.
+    refresh_marker.html(REFRESH_MARKER_RUNNING)
     progress = st.empty()
     progress.info("Checking Google Drive for changes… (auto-stops after 4 minutes)")
     executor = ThreadPoolExecutor(max_workers=1)
@@ -253,19 +268,21 @@ if refresh_clicked:
     try:
         fresh = future.result(timeout=240)
     except FutureTimeout:
-        st.error("Refresh timed out after 4 minutes. Keeping the existing data.")
+        refresh_marker.html(REFRESH_MARKER_DONE)
+        progress.error("Refresh timed out after 4 minutes. Keeping the existing data.")
         executor.shutdown(wait=False, cancel_futures=True)
-        st.stop()
     except Exception as exc:
-        st.error(f"Refresh failed: {exc}. Showing the existing snapshot.")
+        refresh_marker.html(REFRESH_MARKER_DONE)
+        progress.error(f"Refresh failed: {exc}. Showing the existing snapshot.")
         executor.shutdown(wait=False, cancel_futures=True)
-        st.stop()
     else:
         executor.shutdown(wait=False, cancel_futures=True)
         save_snapshot(fresh)
         st.cache_data.clear()
         progress.empty()
-        st.rerun()
+        refresh_marker.html(REFRESH_MARKER_DONE)
+        # Continue in this run so the marker reaches the iframe before the
+        # component is replaced with the refreshed payload.
 
 try:
     data = get_data()

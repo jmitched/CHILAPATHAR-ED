@@ -61,11 +61,19 @@ window.__EDProgress = (function () {
         currentMeta = '0% · calculating…';
       }
     } else {
-      percent = Math.min(95, Math.round(elapsed / expectedMs * 95));
-      if (percent >= 95) {
-        currentMeta = '95% · finishing…';
+      if (elapsed <= expectedMs) {
+        percent = Math.min(95, Math.round(elapsed / expectedMs * 95));
+        if (percent >= 90) {
+          currentMeta = percent + '% · finishing…';
+        } else {
+          currentMeta = percent + '% · ~' + formatDuration(expectedMs - elapsed) + ' remaining';
+        }
       } else {
-        currentMeta = percent + '% · ~' + formatDuration(expectedMs - elapsed) + ' remaining';
+        // The estimate has been reached but the real fetch may still be
+        // running. Keep advancing slowly instead of freezing at 95%.
+        var overrun = elapsed - expectedMs;
+        percent = Math.min(99.9, 95 + 4.9 * (1 - Math.exp(-overrun / 20000)));
+        currentMeta = percent.toFixed(1) + '% · still fetching…';
       }
     }
 
@@ -76,6 +84,10 @@ window.__EDProgress = (function () {
   function applyPercent(percent) {
     if (!fillEl) return;
     fillEl.style.width = clamp(percent) + '%';
+    if (panel) {
+      panel.classList.toggle('ed-fetch-working',
+        !!visible && explicitPercent < 0 && currentPercent >= 95);
+    }
   }
 
   function syncOffset() {
@@ -130,6 +142,10 @@ window.__EDProgress = (function () {
       'border-radius:3px;overflow:hidden}' +
       '#edFetchProgress .ed-fetch-fill{height:100%;width:0;background:#0b4f6c;' +
       'border-radius:3px;transition:width .35s ease}' +
+      '#edFetchProgress.ed-fetch-working .ed-fetch-fill{' +
+      'background:linear-gradient(90deg,#0b4f6c 0 60%,#2e9fc4 80%,#0b4f6c 100%);' +
+      'background-size:200% 100%;animation:edFetchSlide 1.4s linear infinite}' +
+      '@keyframes edFetchSlide{from{background-position:0 0}to{background-position:-200% 0}}' +
       'body.ed-progress .app{padding-top:var(--ed-progress-h,44px)!important}' +
       'body.ed-progress .topbar{top:var(--ed-progress-h,44px)!important}' +
       'body.ed-progress .tabs{top:calc(var(--ed-progress-h,44px) + var(--ed-header-h,73px))!important}';
