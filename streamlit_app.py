@@ -84,6 +84,14 @@ REFRESH_MARKER_RUNNING = '<div id="edRefreshMarker" data-ed-refresh-state="runni
 refresh_marker.html(REFRESH_MARKER_DONE)
 
 
+def refresh_toast(message: str) -> None:
+    """Notify without adding a layout-shifting banner above the component."""
+    try:
+        st.toast(message, icon="⚠️")
+    except Exception:
+        pass
+
+
 def live_build_data():
     """Call the fastest build_data supported by the deployed backend.py."""
     if FAST_REFRESH_AVAILABLE:
@@ -261,25 +269,25 @@ if refresh_clicked:
     # Check Drive for changes and download only what changed. Never force a
     # full re-download from the UI; that can take many minutes.
     refresh_marker.html(REFRESH_MARKER_RUNNING)
-    progress = st.empty()
-    progress.info("Checking Google Drive for changes… (auto-stops after 4 minutes)")
+    # Do not render a Streamlit banner here: it shifts the embedded iframe
+    # down, and the fitted iframe height then becomes smaller after refresh.
+    # Progress stays inside the dashboard progress bar.
     executor = ThreadPoolExecutor(max_workers=1)
     future = executor.submit(live_build_data)
     try:
         fresh = future.result(timeout=240)
     except FutureTimeout:
         refresh_marker.html(REFRESH_MARKER_DONE)
-        progress.error("Refresh timed out after 4 minutes. Keeping the existing data.")
+        refresh_toast("Refresh timed out after 4 minutes. Keeping the existing data.")
         executor.shutdown(wait=False, cancel_futures=True)
     except Exception as exc:
         refresh_marker.html(REFRESH_MARKER_DONE)
-        progress.error(f"Refresh failed: {exc}. Showing the existing snapshot.")
+        refresh_toast(f"Refresh failed: {exc}. Showing the existing snapshot.")
         executor.shutdown(wait=False, cancel_futures=True)
     else:
         executor.shutdown(wait=False, cancel_futures=True)
         save_snapshot(fresh)
         st.cache_data.clear()
-        progress.empty()
         refresh_marker.html(REFRESH_MARKER_DONE)
         # Continue in this run so the marker reaches the iframe before the
         # component is replaced with the refreshed payload.
