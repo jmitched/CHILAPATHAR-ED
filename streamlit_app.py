@@ -1,0 +1,287 @@
+"""Streamlit entry point for the Chilapathar ED tabbed dashboard.
+
+The original Flask dashboard UI is reused from index.html. All data is fetched
+in Python by backend.py and embedded into the HTML component, so the page works
+from any browser that can reach the Streamlit server (including Android).
+"""
+
+from __future__ import annotations
+
+import base64
+import gzip
+import inspect
+import json
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
+from datetime import datetime, timezone
+from pathlib import Path
+
+import streamlit as st
+
+import backend
+
+HERE = Path(__file__).resolve().parent
+PROGRESS_PATH = HERE / "progress_shim.js"
+PROGRESS_SHIM = ""
+if PROGRESS_PATH.exists():
+    PROGRESS_SHIM = "<script>\n" + PROGRESS_PATH.read_text(encoding="utf-8") + "\n</script>\n"
+
+st.set_page_config(
+    page_title="CHILAPATHAR ED",
+    page_icon="ED",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
+
+
+SNAPSHOT = HERE / "dashboard_snapshot.json.gz"
+
+# Older deployed copies still have backend.build_data(force) without quick mode.
+FAST_REFRESH_AVAILABLE = "quick" in inspect.signature(backend.build_data).parameters
+
+# The embedded dashboard injects the chrome-control script into the parent
+# document, because Streamlit removes <script> tags passed to st.html().
+CHROME = """
+<style>
+html:not(.ed-admin) [data-testid="stSidebar"],
+html:not(.ed-admin) [data-testid="stHeader"],
+html:not(.ed-admin) [data-testid="stMainMenu"],
+html:not(.ed-admin) [data-testid="stMainMenuPopover"],
+html:not(.ed-admin) [data-testid="stToolbar"],
+html:not(.ed-admin) [data-testid="stDecoration"],
+html:not(.ed-admin) [data-testid="stStatusWidget"],
+html:not(.ed-admin) [data-testid="stDeployButton"],
+html:not(.ed-admin) [data-testid="stBottom"],
+html:not(.ed-admin) [data-testid="stCaptionContainer"],
+html:not(.ed-admin) [data-testid="stSidebarCollapsedControl"],
+html:not(.ed-admin) [data-testid="stSidebarExpandButton"],
+html:not(.ed-admin) [data-testid="stSidebarNav"],
+html:not(.ed-admin) [data-testid="stAppMenu"],
+html:not(.ed-admin) [data-testid="stAppDeployButton"],
+html:not(.ed-admin) [aria-label*="menu" i],
+html:not(.ed-admin) [aria-label*="deploy" i],
+html:not(.ed-admin) [title*="menu" i],
+html:not(.ed-admin) [title*="deploy" i],
+html:not(.ed-admin) [title*="created by" i],
+html:not(.ed-admin) [aria-label*="created by" i],
+html:not(.ed-admin) [data-testid="appCreatorAvatar"],
+html:not(.ed-admin) [class*="viewerBadge"],
+html:not(.ed-admin) [class*="profileContainer"],
+html:not(.ed-admin) [class*="profilePreview"],
+html:not(.ed-admin) [class*="profileImage"],
+button[data-testid="stBaseButton-secondary"]{display:none!important}
+html:not(.ed-admin) [data-testid="stMain"]{margin-left:0!important;padding-left:0!important}
+[data-testid="stMainBlockContainer"]{padding-top:0!important;padding-bottom:0!important}
+[data-testid="stIFrame"]{width:100%!important;display:block}
+</style>
+"""
+st.html(CHROME)
+
+
+def live_build_data():
+    """Call the fastest build_data supported by the deployed backend.py."""
+    if FAST_REFRESH_AVAILABLE:
+        return backend.build_data(force=False, quick=True)
+    return backend.build_data(False)
+
+
+def load_snapshot():
+    """Fast path: read the bundled compressed snapshot — no network at all."""
+    if SNAPSHOT.exists():
+        with gzip.GzipFile(filename=str(SNAPSHOT), mode="rb") as f:
+            return json.loads(f.read().decode("utf-8"))
+
+    # Fallback for a folder that has a local cache but no bundled snapshot.
+    cached = HERE / "cache" / "dashboard_data.json"
+    if cached.exists():
+        return json.loads(cached.read_text(encoding="utf-8"))
+
+    raise FileNotFoundError("No local dashboard snapshot is available.")
+
+
+def save_snapshot(data):
+    """Rewrite the bundled snapshot after a live refresh."""
+    raw = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    tmp = str(SNAPSHOT) + ".tmp"
+    with gzip.GzipFile(filename=tmp, mode="wb", compresslevel=9, mtime=0) as f:
+        f.write(raw)
+    Path(tmp).replace(SNAPSHOT)
+
+
+@st.cache_data(show_spinner="Loading dashboard snapshot…", ttl=15 * 60)
+def get_data():
+    """Load instantly from the bundled snapshot; build only if none exists."""
+    try:
+        return load_snapshot()
+    except Exception:
+        # First run without a bundled snapshot: build once from Google Drive.
+        data = backend.build_data(force=False)
+        try:
+            save_snapshot(data)
+        except Exception:
+            pass  # read-only filesystem: in-memory cache still works
+        return data
+
+
+def embedded_html(data) -> str:
+    """Inject a compressed payload and a small fetch shim into the dashboard UI."""
+    html = (HERE / "index.html").read_text(encoding="utf-8")
+    raw = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    payload = base64.b64encode(gzip.compress(raw, compresslevel=6, mtime=0)).decode("ascii")
+
+    shim = """__PROGRESS_SHIM__<script>
+window.__PAYLOAD_GZ__ = "__PAYLOAD__";
+(function () {
+  var P = window.__EDProgress;
+  if (P) P.show('Loading dashboard data…', 3000);
+
+  // srcdoc iframes cannot rewrite their URL; make setTab() harmless there.
+  try {
+    const replace = history.replaceState.bind(history);
+    history.replaceState = function () {
+      try { return replace.apply(history, arguments); } catch (e) { return null; }
+    };
+  } catch (e) {}
+
+  const decode = async function () {
+    const bin = atob(window.__PAYLOAD_GZ__);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    if (typeof DecompressionStream !== 'function') {
+      throw new Error('Compressed data needs a modern browser (Chrome/Edge 80+, Firefox 113+, Safari 16.4+).');
+    }
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    const text = await new Response(stream).text();
+    const parsed = JSON.parse(text);
+    window.__EMBEDDED_DATA__ = parsed;
+    return parsed;
+  };
+  window.__DATA_PROMISE__ = decode().then(function (data) {
+    if (P) P.hide();
+    return data;
+  }).catch(function (e) {
+    console.error(e);
+    if (P) P.hide();
+    throw e;
+  });
+
+  const realFetch = window.fetch ? window.fetch.bind(window) : null;
+  window.fetch = function (url, options) {
+    const s = String(url || '');
+    if (s.indexOf('/api/data') === 0) {
+      return window.__DATA_PROMISE__.then(function (data) {
+        if (P) P.hide();
+        return {
+          status: 200, ok: true,
+          json: async () => data,
+          text: async () => JSON.stringify(data)
+        };
+      });
+    }
+    if (s.indexOf('/api/refresh') === 0) {
+      var refreshActive = false;
+      if (P) {
+        P.hold();
+        P.show('Fetching from Google Drive…', 20000);
+        refreshActive = true;
+        setTimeout(function () {
+          if (refreshActive && P) {
+            refreshActive = false;
+            P.release();
+            P.hide();
+          }
+        }, 245000);
+      }
+      // The iframe cannot navigate its Streamlit parent, but it can click the
+      // same-origin refresh button in the sidebar. Keep that helper hidden.
+      try {
+        const host = (window.parent && window.parent.document) ? window.parent : window;
+        const buttons = Array.from(host.document.querySelectorAll('button'));
+        const helper = buttons.find(b =>
+          (b.innerText || b.textContent || '').indexOf('Refresh data (live)') >= 0);
+        if (helper) helper.click();
+        else {
+          console.error('Streamlit refresh helper button not found');
+          if (P && refreshActive) {
+            refreshActive = false;
+            P.release();
+            P.hide();
+          }
+        }
+      } catch (e) {
+        console.error(e);
+        if (P && refreshActive) {
+          refreshActive = false;
+          P.release();
+          P.hide();
+        }
+      }
+      return Promise.resolve({
+        status: 200, ok: true,
+        json: async () => ({ok: true}),
+        text: async () => '{}'
+      });
+    }
+    if (s.indexOf('/api/health') === 0) {
+      return Promise.resolve({
+        status: 200, ok: true,
+        json: async () => ({ok: true}),
+        text: async () => '{}'
+      });
+    }
+    return realFetch ? realFetch(url, options) : Promise.reject(new Error('fetch unavailable'));
+  };
+})();
+</script>
+""".replace("__PAYLOAD__", payload).replace("__PROGRESS_SHIM__", PROGRESS_SHIM)
+
+    return html.replace("</head>", shim + "</head>", 1)
+
+
+HEIGHT = 1000  # the parent script auto-fits the embedded panel to the viewport
+
+# Hidden helper: the header Refresh button clicks this same-origin Streamlit
+# widget from inside the component iframe. It is hidden by CHROME.
+refresh_clicked = st.button("↻ Refresh data (live)", key="live_refresh")
+
+if refresh_clicked:
+    # Check Drive for changes and download only what changed. Never force a
+    # full re-download from the UI; that can take many minutes.
+    progress = st.empty()
+    progress.info("Checking Google Drive for changes… (auto-stops after 4 minutes)")
+    executor = ThreadPoolExecutor(max_workers=1)
+    future = executor.submit(live_build_data)
+    try:
+        fresh = future.result(timeout=240)
+    except FutureTimeout:
+        st.error("Refresh timed out after 4 minutes. Keeping the existing data.")
+        executor.shutdown(wait=False, cancel_futures=True)
+        st.stop()
+    except Exception as exc:
+        st.error(f"Refresh failed: {exc}. Showing the existing snapshot.")
+        executor.shutdown(wait=False, cancel_futures=True)
+        st.stop()
+    else:
+        executor.shutdown(wait=False, cancel_futures=True)
+        save_snapshot(fresh)
+        st.cache_data.clear()
+        progress.empty()
+        st.rerun()
+
+try:
+    data = get_data()
+except Exception as exc:
+    st.error(
+        "Unable to load dashboard data. Check that Google Drive is reachable "
+        "and that this folder can create its `cache` directory."
+    )
+    st.exception(exc)
+    st.stop()
+
+notice = data.get("_streamlit_notice")
+if notice:
+    st.warning(notice)
+
+generated = data.get("generated_at")
+st.caption("Data generated: " + (generated if generated else "unknown"))
+
+st.components.v1.html(embedded_html(data), height=HEIGHT, scrolling=True)

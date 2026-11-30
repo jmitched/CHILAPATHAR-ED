@@ -1,0 +1,83 @@
+# CHILAPATHAR ED
+
+A standalone Streamlit version of the tabbed dashboard. This folder is self-contained:
+it does not need the Flask dashboard on port 8766.
+
+## Files
+
+- `streamlit_app.py` — Streamlit entry point
+- `backend.py` — Drive/Sheet discovery and parsing (Flask removed)
+- `index.html` — the existing dashboard UI, embedded with data injected
+- `progress_shim.js` — shared fetch-progress bar injected into the embedded UI
+- `dashboard_snapshot.json.gz` — compressed prebuilt data snapshot (~1.7 MB); app loads from this instantly
+- `requirements.txt` — Python dependencies
+- `cache/` — created automatically on a live refresh; not committed to GitHub
+
+A progress bar is injected into the embedded dashboard and stays visible. While
+data loads or ↻ Refresh checks Google Drive it shows the stage, a live percentage
+and estimated time remaining, then settles at `Dashboard ready · 100% · done`
+instead of fading away.
+
+On PC, the bar is pinned to the top of the embedded panel; the header and tabs
+are pushed below it by their measured heights, so nothing overlaps. The panel
+auto-fits the browser viewport. Streamlit sidebar, header and Manage App menus
+stay hidden until Admin login.
+
+After admin login (password `40007735`), the **Metric Sources & Formulas**
+table lists the source folder/sheet and calculation for every metric in all
+four tabs. Viewers without admin login cannot see it.
+
+## Run locally
+
+```bat
+pip install -r requirements.txt
+streamlit run streamlit_app.py
+```
+
+Open the URL Streamlit prints (normally `http://localhost:8501`).
+
+To allow access from another device on the same network:
+
+```bat
+streamlit run streamlit_app.py --server.address 0.0.0.0
+```
+
+Then open `http://<this-computer-ip>:8501` from the other device.
+
+## Run from anywhere / Android
+
+Deploy this folder to Streamlit Cloud:
+
+1. Push this folder as a GitHub repository.
+2. In Streamlit Cloud, create a new app.
+3. Set **Main file** to `streamlit_app.py`.
+4. Deploy. Open the generated public URL on any device, including Android.
+
+**Important:** upload `backend.py` together with `streamlit_app.py`. If an old
+`backend.py` is left on the server, refresh shows a warning and falls back to
+the slow full rebuild.
+
+No port forwarding is needed. The app loads instantly from the bundled
+`dashboard_snapshot.json.gz` — it does **not** contact Google Drive on startup.
+Only the header **↻ Refresh** button (immediately to the right of Admin) checks
+all public Google Drive sources and the Google Sheet. If nothing changed, it
+returns in about 15 seconds; if files changed, only those files are parsed again
+using a local parsed-result cache. It rewrites the snapshot and stops after 4
+minutes, keeping the existing data if Google is unreachable.
+
+## Behaviour
+
+- Four tabs: Daily, Revenue, Billing, Outstanding.
+- Outstanding → Consumer-wise no-payment details shows **Phone No** immediately after Consumer Name (from the source `Mobile No` column); search and CSV include it.
+- Daily has independent ED and NLEC date checkbox dropdowns; latest date is selected by default.
+- NLEC falls back to the latest date when no dates are checked.
+- The **↩ Current Date** button resets both selectors to the latest available date.
+- The header **📱 Mobile View / 🖥️ PC View** toggle switches layout. Mobile view stacks controls/KPI cards, uses single-column tables with horizontal scrolling, swipeable tabs and larger touch targets. It is selected automatically on narrow screens and remembered in the browser.
+- Admin password `40007735` reveals sources, formulas, and the Sources & References table.
+- Normal startup is fast: data comes from the bundled compressed snapshot, no network.
+- The header **↻ Refresh** button sits immediately to the right of Admin. It checks all Drive/Sheet sources, including every daily CSV token, so same-day file replacements are downloaded. Unchanged data returns in about 15 seconds, and changed files reuse parsed-result caching. It updates the snapshot and has a 4-minute safety timeout. Data is cached in memory for 15 minutes.
+- **Upload `dashboard_snapshot.json.gz` to GitHub along with the source files.** If you omit it, the app still works but the first load will be slow while it pulls from Google.
+- The embedded payload is gzip-compressed before being base64-encoded into the component (about **2.6 MB** in the HTML instead of 24.8 MB of raw JSON). It is decompressed in the browser with `DecompressionStream`; use a current Chrome/Edge/Firefox/Safari.
+- Only the active tab is rendered and long tables are paged at 250 rows with a **Show more** button; CSV export still contains all rows.
+
+The UI is embedded in a scrollable Streamlit component; use the sidebar slider to adjust its height.

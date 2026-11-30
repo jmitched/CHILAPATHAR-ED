@@ -1,0 +1,1464 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CHILAPATHAR ED</title>
+<style>
+:root{
+  --navy:#0b1f3a;--navy2:#123258;--blue:#1b4f8a;--teal:#0f9b8e;--cyan:#2aa8c8;
+  --amber:#f5a524;--red:#e5484d;--purple:#7c5cff;--green:#1ea66b;
+  --bg:#f3f6fa;--card:#fff;--text:#16243a;--muted:#6b7c93;--border:#e3e9f1;
+  --shadow:0 1px 3px rgba(13,35,64,.07),0 8px 24px rgba(13,35,64,.05);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+  font-family:"Segoe UI",Inter,Roboto,Arial,sans-serif;font-size:14px}
+button,select{font-family:inherit}
+.app{max-width:1680px;margin:0 auto;padding-bottom:40px}
+.topbar{background:linear-gradient(110deg,var(--navy),var(--navy2) 55%,#174776);color:#fff;
+  padding:15px 26px;display:flex;align-items:center;justify-content:space-between;gap:18px;
+  box-shadow:0 4px 18px rgba(9,28,53,.25);position:sticky;top:0;z-index:30}
+.brand{display:flex;align-items:center;gap:14px;min-width:0}
+.brand .mark{width:42px;height:42px;border-radius:11px;flex:none;display:grid;place-items:center;
+  background:linear-gradient(145deg,#25b7a5,#1b6fb0);font-weight:800;font-size:17px}
+.brand h1{font-size:19px;margin:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand p{margin:3px 0 0;font-size:12px;color:#b9cce4}
+.top-actions{display:flex;align-items:center;gap:14px;flex:none}
+.pill{display:flex;align-items:center;gap:7px;background:rgba(255,255,255,.1);
+  border:1px solid rgba(255,255,255,.16);padding:6px 11px;border-radius:20px;font-size:11px;font-weight:700;letter-spacing:.6px}
+.pill .dot{width:8px;height:8px;border-radius:50%;background:#38e0a4;box-shadow:0 0 0 3px rgba(56,224,164,.18)}
+.updated{font-size:12px;color:#c4d5ea;line-height:1.35}
+.updated b{display:block;color:#fff;font-weight:600}
+#refreshBtn{border:0;border-radius:9px;padding:10px 16px;font-weight:700;font-size:13px;cursor:pointer;
+  background:linear-gradient(135deg,#f5a524,#e2761b);color:#fff;box-shadow:0 4px 12px rgba(226,118,27,.3)}
+#refreshBtn:disabled{opacity:.65;cursor:wait}
+#adminBtn{border:1px solid rgba(255,255,255,.35);border-radius:9px;padding:9px 14px;font-weight:700;font-size:13px;cursor:pointer;
+  background:rgba(255,255,255,.12);color:#fff}
+#adminBtn:hover{background:rgba(255,255,255,.2)}
+#viewToggleBtn{border:1px solid rgba(255,255,255,.35);border-radius:9px;padding:9px 12px;
+  font-weight:700;font-size:13px;cursor:pointer;background:rgba(255,255,255,.12);color:#fff;white-space:nowrap}
+#viewToggleBtn:hover{background:rgba(255,255,255,.2)}
+#adminBtn.admin-on{background:linear-gradient(135deg,#25b7a5,#1b6fb0);border-color:transparent}
+.admin-only{display:none!important}
+body.admin .admin-only{display:block!important}
+#adminSection{padding:0 26px 14px}
+.modal{position:fixed;inset:0;background:rgba(8,20,38,.62);display:none;align-items:center;justify-content:center;z-index:100;padding:20px}
+.modal.open{display:flex}
+.modal-card{background:#fff;border-radius:16px;box-shadow:0 20px 60px rgba(6,22,44,.35);width:min(380px,100%);padding:24px}
+.modal-card h2{margin:0 0 6px;font-size:18px;color:var(--navy)}
+.modal-card p{margin:0 0 16px;color:var(--muted);font-size:13px;line-height:1.5}
+.modal-card input{width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid var(--border);border-radius:9px;font-size:14px}
+.modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:16px}
+.modal-actions button{border:0;border-radius:9px;padding:10px 16px;font-weight:700;font-size:13px;cursor:pointer}
+#adminCancel{background:#eef2f7;color:var(--navy)}
+#adminLogin{background:linear-gradient(135deg,#25b7a5,#1b6fb0);color:#fff}
+#adminError{color:#d93025;font-size:12px;margin-top:10px;min-height:16px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;padding:0 26px;background:#fff;border-bottom:1px solid var(--border);
+  position:sticky;top:73px;z-index:25;box-shadow:0 3px 10px rgba(13,35,64,.04)}
+.tabs button{border:0;border-bottom:3px solid transparent;background:transparent;color:var(--muted);
+  padding:14px 18px 12px;font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:9px}
+.tabs button .num{background:#eef2f7;border-radius:6px;padding:2px 7px;font-size:11px;color:var(--blue)}
+.tabs button.active{color:var(--navy);border-bottom-color:var(--teal)}
+.tabs button.active .num{background:var(--teal);color:#fff}
+.panel{display:none;padding:18px 26px 8px}
+.panel.active{display:block}
+.controls{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;background:#fff;border:1px solid var(--border);
+  border-radius:12px;padding:13px 15px;box-shadow:var(--shadow);margin-bottom:16px}
+.ctl{display:flex;flex-direction:column;gap:5px}
+.ctl label{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);font-weight:700}
+.ctl select{min-width:170px;padding:9px 28px 9px 11px;border:1px solid var(--border);border-radius:8px;
+  background:#f8fafc;color:var(--text);font-size:13px;font-weight:600;cursor:pointer;outline:none}
+.ctl select:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(42,168,200,.14)}
+.note{margin-left:auto;align-self:center;color:var(--muted);font-size:12px;max-width:460px;text-align:right}
+.note b{color:var(--navy)}
+.section{background:#fff;border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow);
+  padding:15px 16px;margin-bottom:16px}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.section-head h2{font-size:14px;margin:0;letter-spacing:.2px}
+.section-head .hint{font-size:11px;color:var(--muted)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.kpi-break{grid-column:1/-1;height:0}
+.kpi{background:linear-gradient(160deg,#f8fbff,#fff);border:1px solid var(--border);border-left:4px solid var(--teal);
+  border-radius:10px;padding:12px 14px}
+.kpi .k-label{font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+.kpi .k-value{font-size:22px;font-weight:800;color:var(--navy);margin-top:5px;line-height:1.1}
+.kpi .k-sub{font-size:11px;color:var(--muted);margin-top:4px}
+.kpi.amber{border-left-color:var(--amber)}.kpi.blue{border-left-color:var(--blue)}
+.kpi.red{border-left-color:var(--red)}.kpi.green{border-left-color:var(--green)}
+.kpi.ce-highlight{background:linear-gradient(160deg,#eafaf3,#fff);border-color:var(--green);box-shadow:0 3px 12px rgba(15,155,110,.14)}
+.kpi.purple{border-left-color:var(--purple)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:16px}
+.bar-row{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:12px}
+.bar-label{width:185px;flex:none;color:#31445e;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar-track{position:relative;flex:1;height:22px;background:#f0f4f9;border-radius:5px;overflow:hidden}
+.bar-fill{height:100%;border-radius:5px;background:linear-gradient(90deg,#1b8fd0,#0f9b8e);min-width:2px}
+.bar-val{position:absolute;right:8px;top:2px;font-weight:700;font-size:11px;color:#16324f}
+.bar-val.out{right:auto;left:8px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.3)}
+table{width:100%;border-collapse:collapse;font-size:12px}
+.table-wrap{max-height:440px;overflow:auto;border:1px solid var(--border);border-radius:8px}
+th,td{padding:8px 10px;text-align:right;border-bottom:1px solid #edf1f6;white-space:nowrap}
+th{background:#f7f9fc;color:#465c77;position:sticky;top:0;font-size:10.5px;text-transform:uppercase;letter-spacing:.4px;z-index:1}
+th:first-child,td:first-child,th.l,td.l{text-align:left}
+tbody tr:hover{background:#f6fbff}
+.ed-fx{position:relative;display:inline-block;width:18px;height:18px;flex:none;margin-right:6px;vertical-align:-4px}
+.ed-fx-burn::before{content:"";position:absolute;left:6px;top:6px;width:7px;height:11px;border-radius:2px;
+  background:linear-gradient(135deg,#c8321f 0 45%,#f5d76e 45% 58%,#c8321f 58% 100%);
+  transform:rotate(-12deg);box-shadow:0 0 4px rgba(200,50,31,.5);
+  animation:edBurnShake .5s ease-in-out infinite alternate}
+.ed-fx-burn::after{content:"";position:absolute;left:7px;top:0;width:5px;height:8px;border-radius:50% 50% 45% 45%;
+  background:radial-gradient(circle at 50% 70%,#fff6b0 0 25%,#ffcb45 26% 55%,#ff6a1f 56% 100%);
+  transform-origin:50% 100%;box-shadow:0 0 6px #ff8a2b;
+  animation:edFlame .35s ease-in-out infinite alternate}
+.ed-fx-burst::before{content:"";position:absolute;left:6px;top:6px;width:6px;height:6px;border-radius:50%;
+  background:#fff2a8;box-shadow:0 0 8px #ff9f2e;animation:edPop 1.05s ease-out infinite}
+.ed-fx-burst::after{content:"";position:absolute;left:8px;top:8px;width:2px;height:2px;border-radius:50%;background:#ffd25a;
+  box-shadow:0 -7px 0 #ff7a2f,5px -5px 0 #ffb03a,7px 0 0 #ff7a2f,5px 5px 0 #ffb03a,
+             0 7px 0 #ff7a2f,-5px 5px 0 #ffb03a,-7px 0 0 #ff7a2f,-5px -5px 0 #ffb03a;
+  animation:edRays 1.05s ease-out infinite}
+@keyframes edBurnShake{from{transform:rotate(-12deg) translateY(0)}to{transform:rotate(-9deg) translateY(1px)}}
+@keyframes edFlame{from{transform:scale(.82,.9) rotate(-4deg);opacity:.85}to{transform:scale(1.08,1.18) rotate(6deg);opacity:1}}
+@keyframes edPop{0%{transform:scale(.4);opacity:.3}25%{transform:scale(1.4);opacity:1}100%{transform:scale(.7);opacity:.2}}
+@keyframes edRays{0%{transform:scale(.25);opacity:0}25%{opacity:1}100%{transform:scale(1.5);opacity:0}}
+@media(prefers-reduced-motion:reduce){.ed-fx,.ed-fx::before,.ed-fx::after{animation:none!important}}
+.export{border:1px solid #b9c8d9;background:#f8fafc;color:var(--blue);border-radius:7px;
+  padding:6px 10px;font-size:11px;font-weight:700;cursor:pointer}
+.export:hover{background:#e7f5f8}
+.show-more{display:block;margin:8px auto 0;border:1px solid #b9c8d9;background:#f8fafc;color:var(--blue);
+  border-radius:7px;padding:6px 12px;font-size:11px;font-weight:700;cursor:pointer}
+.show-more:hover{background:#e7f5f8}
+.reset-btn{border:1px solid #b9c8d9;background:#eef8fb;color:#0f7f98;border-radius:7px;
+  padding:7px 11px;font-size:11px;font-weight:700;cursor:pointer}
+.reset-btn:hover{background:#dff2f7}
+.section-head .filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.section-head .filters select,.section-head .filters input{padding:7px 10px;border:1px solid var(--border);
+  border-radius:7px;background:#f8fafc;color:var(--text);font-size:12px;font-weight:600;outline:none}
+.section-head .filters select:focus,.section-head .filters input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(42,168,200,.14)}
+.dropdown{position:relative}
+.dd-btn{cursor:pointer;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dd-panel{display:none;position:absolute;right:0;top:calc(100% + 5px);z-index:20;min-width:220px;max-height:250px;
+  overflow:auto;background:#fff;border:1px solid var(--border);border-radius:9px;box-shadow:0 10px 28px rgba(13,35,64,.18);padding:8px}
+.dropdown.open .dd-panel{display:block}
+.dd-actions{display:flex;gap:6px;border-bottom:1px solid var(--border);padding-bottom:7px;margin-bottom:6px}
+.dd-actions button{flex:1;border:1px solid var(--border);background:#f8fafc;color:var(--blue);border-radius:6px;
+  padding:4px 6px;font-size:10px;font-weight:700;cursor:pointer}
+.dd-panel label{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:6px;cursor:pointer;font-size:12px;color:#31445e}
+.dd-panel label:hover{background:#f2f8ff}
+.dd-panel input{width:auto;padding:0;accent-color:var(--teal)}
+.amt-filter{display:flex;align-items:center;gap:6px;background:#f8fafc;border:1px solid var(--border);
+  border-radius:7px;padding:0 9px;font-size:11px;font-weight:700;color:#465c77;text-transform:uppercase;letter-spacing:.3px}
+.amt-filter input{border:0;background:transparent;padding:7px 2px;min-width:110px;box-shadow:none!important;color:var(--text)}
+.amt-filter input:focus{outline:none}
+.section-head .hint.margin{margin-bottom:9px}
+.empty{padding:22px;text-align:center;color:var(--muted);font-size:13px}
+.footer{padding:14px 26px;color:var(--muted);font-size:11px;line-height:1.6}
+.footer b{color:#31445e}
+@media(max-width:800px){.topbar,.tabs,.panel{padding-left:14px;padding-right:14px}
+  .bar-label{width:115px}.note{margin-left:0;text-align:left}}
+
+/* ---- Mobile view (toggled) ---- */
+body.mobile-view .app{padding-bottom:18px}
+body.mobile-view .topbar{padding:9px 12px;gap:8px;flex-wrap:wrap}
+body.mobile-view .brand{flex:1 1 100%;gap:9px;min-width:0}
+body.mobile-view .brand .mark{width:32px;height:32px;border-radius:8px;font-size:13px}
+body.mobile-view .brand h1{font-size:14px;white-space:normal;line-height:1.2}
+body.mobile-view .brand p{font-size:10px;margin-top:2px}
+body.mobile-view .top-actions{width:100%;gap:7px;flex-wrap:wrap}
+body.mobile-view .pill,body.mobile-view .updated{font-size:10px}
+body.mobile-view .updated{order:3;flex:1 1 100%;text-align:left;line-height:1.3}
+body.mobile-view .updated b{display:inline;margin-left:5px;font-size:10px}
+body.mobile-view #adminBtn,body.mobile-view #viewToggleBtn,body.mobile-view #refreshBtn{
+  flex:1;padding:8px 7px;font-size:11px}
+body.mobile-view .tabs{padding:0 8px;top:118px;flex-wrap:nowrap;overflow-x:auto;
+  -webkit-overflow-scrolling:touch;scrollbar-width:none}
+body.mobile-view .tabs::-webkit-scrollbar{display:none}
+body.mobile-view .tabs button{padding:10px 11px 8px;font-size:11px;white-space:nowrap;gap:5px}
+body.mobile-view .tabs button .num{padding:1px 5px;font-size:9px}
+body.mobile-view .panel{padding:10px 8px 4px}
+body.mobile-view .controls{padding:10px;gap:9px;align-items:stretch;flex-direction:column}
+body.mobile-view .controls .dropdown,body.mobile-view .section-head .filters .dropdown{width:100%}
+body.mobile-view .controls .dd-btn,body.mobile-view .section-head .filters .dd-btn{
+  max-width:none;width:100%;text-align:left;font-size:12px}
+body.mobile-view .controls .ctl select{width:100%;min-width:0;font-size:14px;padding:10px 12px}
+body.mobile-view .note{margin-left:0;text-align:left;max-width:none;font-size:11px}
+body.mobile-view .section{padding:10px;margin-bottom:10px;border-radius:10px}
+body.mobile-view .section-head{flex-wrap:wrap;gap:8px;margin-bottom:9px}
+body.mobile-view .section-head h2{font-size:13px}
+body.mobile-view .section-head .hint{font-size:10px}
+body.mobile-view .grid2{grid-template-columns:1fr;gap:10px}
+body.mobile-view .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+body.mobile-view .kpi{padding:9px 10px;border-left-width:3px}
+body.mobile-view .kpi .k-label{font-size:9px;letter-spacing:.2px}
+body.mobile-view .kpi .k-value{font-size:17px;margin-top:3px}
+body.mobile-view .kpi .k-sub{font-size:9px}
+body.mobile-view .bar-row{gap:6px;font-size:10px;margin:6px 0;flex-wrap:wrap}
+body.mobile-view .bar-label{width:100%;flex:1 1 100%;font-size:10px}
+body.mobile-view .bar-track{height:18px;flex:1 1 100%}
+body.mobile-view .bar-val{font-size:9px;top:2px}
+body.mobile-view .grid2>*,body.mobile-view .section>div{min-width:0;max-width:100%}
+body.mobile-view .table-wrap{max-height:340px;max-width:100%;-webkit-overflow-scrolling:touch}
+body.mobile-view table{font-size:11px}
+body.mobile-view th,body.mobile-view td{padding:6px 8px}
+body.mobile-view th{font-size:9px}
+body.mobile-view .export{padding:6px 8px;font-size:10px}
+body.mobile-view .reset-btn{padding:7px 9px;font-size:10px}
+body.mobile-view .section-head .filters{width:100%;gap:6px}
+body.mobile-view .section-head .filters select,
+body.mobile-view .section-head .filters input{font-size:14px;padding:8px 9px;max-width:100%}
+body.mobile-view .amt-filter{width:100%}
+body.mobile-view .amt-filter input{min-width:0;flex:1;font-size:14px}
+body.mobile-view .dd-panel{position:absolute;left:0;right:0;min-width:0;max-width:none;max-height:55vh}
+body.mobile-view .dd-panel label{font-size:13px;padding:7px 6px}
+body.mobile-view .footer{padding:10px 12px;font-size:10px}
+body.mobile-view .modal-card{padding:18px}
+</style>
+<script>
+(function () {
+  var STYLE_ID = 'edParentChromeStyle';
+  var adminState = false;
+
+  function parentWindow() {
+    try { return window.parent && window.parent !== window ? window.parent : null; }
+    catch (e) { return null; }
+  }
+
+  function allDocs() {
+    var out = [];
+    [window.parent, window.top].forEach(function (w) {
+      try {
+        if (!w || w === window || !w.document) return;
+        for (var i = 0; i < out.length; i++) if (out[i].doc === w.document) return;
+        out.push({ w: w, doc: w.document });
+      } catch (e) {}
+    });
+    return out;
+  }
+
+  function chromeCss() {
+    return [
+      'html:not(.ed-admin) [data-testid="stSidebar"]{display:none!important}',
+      'html:not(.ed-admin) [data-testid="stHeader"]{display:none!important}',
+      'html:not(.ed-admin) [data-testid="stMainMenu"]{display:none!important}',
+      'html:not(.ed-admin) [data-testid="stMainMenuPopover"]{display:none!important}',
+      'html:not(.ed-admin) [data-testid="stToolbar"]{display:none!important}',
+      'html:not(.ed-admin) [data-testid="stDecoration"]{display:none!important}',
+      'html:not(.ed-admin) [data-testid="stStatusWidget"]{display:none!important}',
+      'html:not(.ed-admin) [data-testid="stDeployButton"]{display:none!important}',
+      'html:not(.ed-admin) [data-testid="stBottom"]{display:none!important}',
+      'html:not(.ed-admin) [data-testid="stCaptionContainer"]{display:none!important}',
+      'html:not(.ed-admin) [data-testid="stSidebarCollapsedControl"]{display:none!important}',
+      'html:not(.ed-admin) [data-testid="stSidebarExpandButton"]{display:none!important}',
+      'html:not(.ed-admin) [data-testid="stSidebarNav"]{display:none!important}',
+      'html:not(.ed-admin) [data-testid="stAppMenu"]{display:none!important}',
+      'html:not(.ed-admin) [data-testid="stAppDeployButton"]{display:none!important}',
+      'html:not(.ed-admin) [data-testid="appCreatorAvatar"],' +
+      'html:not(.ed-admin) [class*="viewerBadge"],' +
+      'html:not(.ed-admin) [class*="profileContainer"],' +
+      'html:not(.ed-admin) [class*="profilePreview"],' +
+      'html:not(.ed-admin) [class*="profileImage"],' +
+      'html:not(.ed-admin) [aria-label*="menu" i],' +
+      'html:not(.ed-admin) [aria-label*="deploy" i],' +
+      'html:not(.ed-admin) [aria-label*="created by" i],' +
+      'html:not(.ed-admin) [title*="menu" i],' +
+      'html:not(.ed-admin) [title*="deploy" i],' +
+      'html:not(.ed-admin) [title*="created by" i]{display:none!important}',
+      'html:not(.ed-admin) [data-testid="stMain"]{margin-left:0!important;padding-left:0!important}',
+      'button[data-testid="stBaseButton-secondary"]{display:none!important}',
+      '[data-testid="stMainBlockContainer"]{padding-top:0!important;padding-bottom:0!important}',
+      '[data-testid="stIFrame"]{width:100%!important;display:block}'
+    ].join('\n');
+  }
+
+  function ensureStyle(doc) {
+    if (!doc || !doc.head || doc.getElementById(STYLE_ID)) return;
+    var s = doc.createElement('style');
+    s.id = STYLE_ID;
+    s.textContent = chromeCss();
+    doc.head.appendChild(s);
+  }
+
+  function isChrome(el, frame) {
+    if (!el || el === frame || (frame && frame.contains(el))) return false;
+    var testid = (el.getAttribute('data-testid') || '').toLowerCase();
+    if (/^(stsidebar|stheader|stmainmenu|stmainmenupopover|sttoolbar|stdecoration|ststatuswidget|stdeploybutton|stbottom|stcaptioncontainer|stsidebarcollapsedcontrol|stsidebarexpandbutton|stsidebarnav|stappmenu|stappdeploybutton|appcreatoravatar)$/.test(testid)) return true;
+    var cls = (el.getAttribute('class') || '').toLowerCase();
+    if (cls.indexOf('viewerbadge') >= 0 ||
+        cls.indexOf('profilecontainer') >= 0 || cls.indexOf('profilepreview') >= 0 ||
+        cls.indexOf('profileimage') >= 0) return true;
+    var aria = (el.getAttribute('aria-label') || '').toLowerCase();
+    var title = (el.getAttribute('title') || '').toLowerCase();
+    if (aria.indexOf('menu') >= 0 || aria.indexOf('deploy') >= 0 || aria.indexOf('created by') >= 0) return true;
+    if (title.indexOf('menu') >= 0 || title.indexOf('deploy') >= 0 || title.indexOf('created by') >= 0) return true;
+    var tag = (el.tagName || '').toLowerCase();
+    var role = (el.getAttribute('role') || '').toLowerCase();
+    var ownText = '';
+    for (var i = 0; i < el.childNodes.length; i++) {
+      if (el.childNodes[i].nodeType === 3) ownText += el.childNodes[i].nodeValue || '';
+    }
+    ownText = ownText.trim().toLowerCase();
+    if ((tag === 'button' || role === 'button' || tag === 'a') &&
+        (ownText === 'manage app' || ownText.indexOf('deploy') >= 0 ||
+         ownText.indexOf('menu') >= 0 || ownText.indexOf('created by') >= 0)) return true;
+    return false;
+  }
+
+  function applyChrome(doc, on) {
+    if (!doc || !doc.body) return;
+    var frame = doc.querySelector('iframe[srcdoc]') || doc.querySelector('iframe[title="streamlitApp"]');
+    var all = doc.querySelectorAll('body *');
+    for (var i = 0; i < all.length; i++) {
+      var el = all[i];
+      if (!isChrome(el, frame)) continue;
+      if (on) {
+        if (el.getAttribute('data-ed-hidden-chrome')) {
+          var prev = el.getAttribute('data-ed-prev-display') || '';
+          if (prev) el.style.setProperty('display', prev, 'important');
+          else el.style.removeProperty('display');
+          el.removeAttribute('data-ed-hidden-chrome');
+          el.removeAttribute('data-ed-prev-display');
+        }
+      } else if (!el.getAttribute('data-ed-hidden-chrome')) {
+        el.setAttribute('data-ed-hidden-chrome', '1');
+        el.setAttribute('data-ed-prev-display', el.style.display || '');
+        el.style.setProperty('display', 'none', 'important');
+      }
+    }
+  }
+
+  function syncAll() {
+    allDocs().forEach(function (entry) {
+      ensureStyle(entry.doc);
+      entry.doc.documentElement.classList.toggle('ed-admin', !!adminState);
+      applyChrome(entry.doc, adminState);
+    });
+  }
+
+  function fit() {
+    var w = parentWindow();
+    syncAll();
+    if (!w || !w.document) return;
+    var doc = w.document;
+    var f = doc.querySelector('iframe[srcdoc][data-testid="stIFrame"]') ||
+            doc.querySelector('iframe[srcdoc]');
+    if (!f) return;
+    var top = Math.max(0, f.getBoundingClientRect().top);
+    var viewportH = w.innerHeight || doc.documentElement.clientHeight || 600;
+    var h = Math.max(320, Math.round(viewportH - top - 8));
+    f.style.setProperty('height', h + 'px', 'important');
+    f.style.setProperty('width', '100%', 'important');
+    var wrap = f.parentElement;
+    if (wrap) {
+      wrap.style.setProperty('height', h + 'px', 'important');
+      if (wrap.parentElement) wrap.parentElement.style.minHeight = '0';
+      if (wrap.parentElement && wrap.parentElement.parentElement)
+        wrap.parentElement.parentElement.style.minHeight = '0';
+    }
+  }
+
+  function setAdmin(on) {
+    adminState = !!on;
+    allDocs().forEach(function (entry) {
+      try { entry.w.postMessage({ type: 'edAdminState', admin: adminState }, '*'); } catch (e) {}
+    });
+    syncAll();
+    fit();
+    [60, 400].forEach(function (ms) { setTimeout(fit, ms); });
+  }
+
+  window.__EDChrome = { fit: fit, setAdmin: setAdmin };
+  window.addEventListener('resize', fit);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setAdmin(adminState); });
+  else setAdmin(adminState);
+  [0, 200, 800, 2000].forEach(function (ms) { setTimeout(fit, ms); });
+  setInterval(syncAll, 700);
+})();
+</script>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="mark">ED</div>
+      <div><h1>CHILAPATHAR ED</h1>
+      <p>Daily · Revenue · Billing · Outstanding</p></div>
+    </div>
+    <div class="top-actions">
+      <div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">LIVE</span></div>
+      <div class="updated">Last sync<b id="syncTime">Loading…</b></div>
+      <button id="viewToggleBtn" type="button" title="Switch between PC and Mobile layout">📱 Mobile View</button>
+      <button id="adminBtn" type="button">🔒 Admin</button>
+      <button id="refreshBtn">↻ Refresh</button>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabBar">
+    <button data-tab="daily"><span class="num">01</span>Daily Data</button>
+    <button data-tab="revenue"><span class="num">02</span>Revenue Data</button>
+    <button data-tab="billing"><span class="num">03</span>Billing Data</button>
+    <button data-tab="outstanding"><span class="num">04</span>Outstanding Data</button>
+  </nav>
+
+  <main>
+    <!-- 1 DAILY -->
+    <section class="panel" id="panel-daily">
+      <div class="controls">
+        <div class="dropdown">
+          <button type="button" class="dd-btn" id="ddDailyDateBtn" data-dd-toggle>ED Date · latest</button>
+          <div class="dd-panel" data-dd="dailydate" id="ddDailyDatePanel"></div>
+        </div>
+        <button type="button" class="reset-btn" id="dailyCurrentBtn">↩ Current Date</button>
+        <div class="note">ED showing: <b id="dailyDate"></b></div>
+        <div class="note admin-only">Source: daily sub-division performance CSV. The latest date is selected by default for ED and NLEC.</div>
+      </div>
+      <div class="section">
+        <div class="section-head"><h2>CHILAPATHAR ED</h2><span class="hint" id="dailyEdHint"></span></div>
+        <div class="grid2">
+          <div class="section">
+            <div class="section-head"><h2>Chilapathar</h2><button class="export" data-export="dailyEdChilapatharTable">Export CSV</button></div>
+            <div id="dailyEdChilapatharTable"></div>
+          </div>
+          <div class="section">
+            <div class="section-head"><h2>Jonai</h2><button class="export" data-export="dailyEdJonaiTable">Export CSV</button></div>
+            <div id="dailyEdJonaiTable"></div>
+          </div>
+        </div>
+      </div>
+      <div class="section">
+        <div class="section-head">
+          <h2>NLEC</h2><span class="hint" id="dailyNlecHint"></span>
+          <div class="dropdown">
+            <button type="button" class="dd-btn" id="ddNlecDateBtn" data-dd-toggle>NLEC Date · latest</button>
+            <div class="dd-panel" data-dd="nlecdate" id="ddNlecDatePanel"></div>
+          </div>
+          <button class="export" data-export="dailyNlecTable">Export CSV</button>
+        </div>
+        <div id="dailyNlecTable"></div>
+      </div>
+      <div class="note margin admin-only">Paid Consumer % = Paid Consumer Count (Consolidated) ÷ Total Billed × 100.</div>
+    </section>
+
+    <!-- 2 REVENUE -->
+    <section class="panel" id="panel-revenue">
+      <div class="controls">
+        <div class="ctl"><label>ESD</label><select id="revEsd"></select></div>
+        <div class="ctl"><label>Year</label><select id="revYear"></select></div>
+        <div class="dropdown">
+          <button type="button" class="dd-btn" id="ddRevQuarterBtn" data-dd-toggle>Quarter · none</button>
+          <div class="dd-panel" data-dd="revquarter" id="ddRevQuarterPanel"></div>
+        </div>
+        <div class="ctl"><label>Month</label><select id="revMonth"></select></div>
+        <div class="note">Selecting quarters shows all months in those quarters and overrides Month.</div>
+        <div class="note admin-only">Source: <b>APDCL PERFORMANCE REPORT</b> folder + BE / CE / AT&amp;C sheet.</div>
+      </div>
+      <div class="section"><div class="section-head"><h2>Revenue snapshot</h2><span class="hint" id="revHint"></span></div><div class="kpis" id="revKpis"></div></div>
+      <div class="grid2">
+        <div class="section"><div class="section-head"><h2>Billing % by ESD</h2></div><div id="revBillChart"></div></div>
+        <div class="section"><div class="section-head"><h2>Collection Efficiency % by ESD</h2></div><div id="revCeChart"></div></div>
+      </div>
+      <div class="section"><div class="section-head"><h2>Revenue &amp; efficiency by month</h2><button class="export" data-export="revTable">Export CSV</button></div><div id="revTable"></div></div>
+    </section>
+
+    <!-- 3 BILLING -->
+    <section class="panel" id="panel-billing">
+      <div class="controls">
+        <div class="ctl"><label>ESD</label><select id="billEsd"></select></div>
+        <div class="ctl"><label>Year</label><select id="billYear"></select></div>
+        <div class="ctl"><label>Month</label><select id="billMonth"></select></div>
+        <div class="note admin-only">Source: <b>BILLING REPORT</b> folder (CHILAPATHAR / JONAI). Units from <b>UNIB</b>, billing mode from <b>Updated By</b>.</div>
+      </div>
+      <div class="section"><div class="section-head"><h2>Billing quality snapshot</h2><span class="hint" id="billHint"></span></div><div class="kpis" id="billKpis"></div></div>
+      <div class="grid2">
+        <div class="section"><div class="section-head"><h2>eSuvidha Billing %</h2></div><div id="billEsChart"></div></div>
+        <div class="section"><div class="section-head"><h2>Category-wise 0 units billed</h2></div><div id="billZeroChart"></div></div>
+      </div>
+      <div class="section"><div class="section-head"><h2>Category-wise 0 units &amp; less than 10 units billed</h2><button class="export" data-export="billUnitsTable">Export CSV</button></div><div id="billUnitsTable"></div></div>
+      <div class="section"><div class="section-head"><h2>Category-wise defective meters &amp; estimated billing</h2><button class="export" data-export="billDefTable">Export CSV</button></div><div id="billDefTable"></div></div>
+      <div class="section"><div class="section-head"><h2>eSuvidha billing summary</h2><button class="export" data-export="billEsTable">Export CSV</button></div><div id="billEsTable"></div></div>
+
+      <div class="section">
+        <div class="section-head">
+          <h2>Consumer-wise 0 / &lt;10 units &amp; defective billing details</h2>
+          <div class="filters">
+            <div class="dropdown">
+              <button type="button" class="dd-btn" id="ddBillEsdBtn" data-dd-toggle>ESD · all</button>
+              <div class="dd-panel" data-dd="billesd" id="ddBillEsdPanel"></div>
+            </div>
+            <div class="dropdown">
+              <button type="button" class="dd-btn" id="ddBillCatBtn" data-dd-toggle>Category · all</button>
+              <div class="dd-panel" data-dd="billcategory" id="ddBillCatPanel"></div>
+            </div>
+            <div class="dropdown">
+              <button type="button" class="dd-btn" id="ddBillStatusBtn" data-dd-toggle>Billing status · all</button>
+              <div class="dd-panel" data-dd="billstatus" id="ddBillStatusPanel"></div>
+            </div>
+            <div class="dropdown">
+              <button type="button" class="dd-btn" id="ddBillMeterBtn" data-dd-toggle>Metering status · all</button>
+              <div class="dd-panel" data-dd="billmeter" id="ddBillMeterPanel"></div>
+            </div>
+            <div class="dropdown">
+              <button type="button" class="dd-btn" id="ddBillIssueBtn" data-dd-toggle>Billing issues · all</button>
+              <div class="dd-panel" data-dd="billissue" id="ddBillIssuePanel"></div>
+            </div>
+            <input id="billIssueSearch" type="search" placeholder="Search no., name, category, status" title="Search billing exception details">
+            <button class="export" data-export="billIssueTable">Export CSV</button>
+          </div>
+        </div>
+        <div class="hint margin" id="billConsumerHint"></div>
+        <div id="billIssueTable"></div>
+      </div>
+    </section>
+
+    <!-- 4 OUTSTANDING -->
+    <section class="panel" id="panel-outstanding">
+      <div class="controls">
+        <div class="ctl"><label>ESD</label><select id="outEsd"></select></div>
+        <div class="ctl"><label>Year</label><select id="outYear"></select></div>
+        <div class="ctl"><label>Month</label><select id="outMonth"></select></div>
+        <div class="note admin-only">Source: <b>billingPaymentStatus</b> folder. Ageing counted from <b>Last Payment Date</b> as on <b id="asOn"></b>.</div>
+      </div>
+      <div class="section"><div class="section-head"><h2>Outstanding &amp; no-payment ageing</h2></div><div class="kpis" id="outKpis"></div></div>
+      <div class="grid2">
+        <div class="section"><div class="section-head"><h2>Category-wise outstanding</h2></div><div id="outCatChart"></div></div>
+        <div class="section"><div class="section-head"><h2>Feeder-wise outstanding</h2></div><div id="outFeedChart"></div></div>
+        <div class="section"><div class="section-head"><h2>Category-wise TDC outstanding</h2></div><div id="outCatTdcChart"></div></div>
+        <div class="section"><div class="section-head"><h2>Feeder-wise TDC outstanding</h2></div><div id="outFeedTdcChart"></div></div>
+        <div class="section"><div class="section-head"><h2>Category-wise defective meters</h2></div><div id="outDefChart"></div></div>
+        <div class="section"><div class="section-head"><h2>Feeder-wise indexed %</h2></div><div id="outIdxChart"></div></div>
+      </div>
+      <div class="section"><div class="section-head"><h2>Detailed tables</h2></div><div class="grid2">
+        <div><h3 style="font-size:12px;color:#465c77">Category outstanding</h3><div id="outCatTable"></div></div>
+        <div><h3 style="font-size:12px;color:#465c77">Feeder outstanding</h3><div id="outFeedTable"></div></div>
+        <div><h3 style="font-size:12px;color:#465c77">Category TDC outstanding</h3><div id="outCatTdcTable"></div></div>
+        <div><h3 style="font-size:12px;color:#465c77">Feeder TDC outstanding</h3><div id="outFeedTdcTable"></div></div>
+        <div><h3 style="font-size:12px;color:#465c77">Category defective meters</h3><div id="outDefTable"></div></div>
+        <div><h3 style="font-size:12px;color:#465c77">Feeder indexed / not indexed %</h3><div id="outIdxTable"></div></div>
+        <div><h3 style="font-size:12px;color:#465c77">Feeder-wise no-payment ageing</h3><div id="outAgeTable"></div></div>
+      </div></div>
+
+      <div class="section">
+        <div class="section-head">
+          <h2>Consumer-wise no-payment details</h2>
+          <div class="filters">
+            <div class="dropdown">
+              <button type="button" class="dd-btn" id="ddAgeBtn" data-dd-toggle>Payment age · all</button>
+              <div class="dd-panel" data-dd="age" id="ddAgePanel"></div>
+            </div>
+            <div class="dropdown">
+              <button type="button" class="dd-btn" id="ddCatBtn" data-dd-toggle>Category · all</button>
+              <div class="dd-panel" data-dd="category" id="ddCatPanel"></div>
+            </div>
+            <div class="dropdown">
+              <button type="button" class="dd-btn" id="ddEsdBtn" data-dd-toggle>ESD · all</button>
+              <div class="dd-panel" data-dd="esd" id="ddEsdPanel"></div>
+            </div>
+            <div class="dropdown">
+              <button type="button" class="dd-btn" id="ddFeederBtn" data-dd-toggle>Feeder · all</button>
+              <div class="dd-panel" data-dd="feeder" id="ddFeederPanel"></div>
+            </div>
+            <div class="dropdown">
+              <button type="button" class="dd-btn" id="ddConnBtn" data-dd-toggle>Connection · all</button>
+              <div class="dd-panel" data-dd="connection" id="ddConnPanel"></div>
+            </div>
+            <div class="dropdown">
+              <button type="button" class="dd-btn" id="ddMeterBtn" data-dd-toggle>Meter · all</button>
+              <div class="dd-panel" data-dd="meter" id="ddMeterPanel"></div>
+            </div>
+            <label class="amt-filter" title="Show consumers with outstanding equal to or above this value">
+              Outstanding ≥ <input id="outAgeMinAmount" type="number" min="0" step="1" placeholder="Any amount">
+            </label>
+            <select id="outAgeSort" title="Sort rows">
+              <option value="months">Sort: payment age</option>
+              <option value="category">Sort: category</option>
+              <option value="esd">Sort: ESD</option>
+              <option value="outstanding">Sort: outstanding</option>
+              <option value="consumer">Sort: consumer no.</option>
+            </select>
+            <input id="outAgeSearch" type="search" placeholder="Search no., name, category, feeder" title="Search consumer details">
+            <button class="export" data-export="outConsumerAgeTable">Export CSV</button>
+          </div>
+        </div>
+        <div class="hint margin" id="outConsumerHint"></div>
+        <div id="outConsumerAgeTable"></div>
+      </div>
+    </section>
+  </main>
+
+  <section class="admin-only" id="adminSection">
+    <div class="section">
+      <div class="section-head"><h2>Sources &amp; References</h2><button class="export" data-export="sourceTable">Export CSV</button></div>
+      <div id="sourceTable"></div>
+    </div>
+    <div class="section">
+      <div class="section-head"><h2>Metric Sources &amp; Formulas</h2><button class="export" data-export="formulaTable">Export CSV</button></div>
+      <div id="formulaTable"></div>
+    </div>
+  </section>
+
+  <div class="modal" id="adminModal" role="dialog" aria-modal="true" aria-labelledby="adminModalTitle">
+    <div class="modal-card">
+      <h2 id="adminModalTitle">Admin login</h2>
+      <p>Enter the admin password to view sources, references and formulas. Viewers see only the dashboard data.</p>
+      <input type="password" id="adminPassword" placeholder="Admin password" autocomplete="off">
+      <div class="modal-actions">
+        <button id="adminCancel" type="button">Cancel</button>
+        <button id="adminLogin" type="button">Login</button>
+      </div>
+      <div id="adminError"></div>
+    </div>
+  </div>
+
+  <footer class="footer admin-only">
+    <b>Formulas:</b> Billing % = Consumer Billed ÷ Billable Consumers × 100 ·
+    AT&amp;C Loss % = 100 − (BE% × CE% ÷ 100), verified against the sheet value (±2 points) ·
+    eSuvidha Billing % = bills updated by eSuvidha ÷ total bills × 100 ·
+    Tabs open on the latest available/current reporting month; Outstanding uses today as the as-on date.
+    Daily always shows the latest dated sub-division CSV; Paid Consumer % = paid consumer count ÷ Total Billed × 100.
+    Billing exception rows are consumers with UNIB &lt; 10, with checkboxes for 0 units, &lt;10 units,
+    defective + 0 units and defective + &lt;10 units, plus ESD, Category, Billing status and
+    Metering status checkboxes.
+    No-payment buckets = full calendar months from Last Payment Date to the selected as-on date (≥3, ≥6, &gt;12).
+    The consumer table uses the same as-on date; its Payment Age filter covers ≥2 / ≥3 / ≥5 / ≥6 / &gt;12 months,
+    ESD, feeder, category, connection and meter, plus an outstanding-amount floor (equal to or greater than).
+    GHOST and DUMMY feeders are unchecked by default. Its CSV exports the filtered rows.
+    Indexed % = indexed consumers ÷ feeder consumers × 100.
+  </footer>
+</div>
+
+<script>
+const $ = s => document.querySelector(/^[#.\[]/.test(s) ? s : '#'+s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+let mobileView = false;
+try {
+  const savedView = localStorage.getItem('edView');
+  mobileView = savedView ? savedView === 'mobile' : window.innerWidth < 900;
+} catch (e) { mobileView = window.innerWidth < 900; }
+function applyView(){
+  document.body.classList.toggle('mobile-view', mobileView);
+  const b = $('#viewToggleBtn');
+  if(b) b.textContent = mobileView ? '🖥️ PC View' : '📱 Mobile View';
+  try { localStorage.setItem('edView', mobileView ? 'mobile' : 'pc'); } catch (e) {}
+  try { window.dispatchEvent(new Event('resize')); } catch (e) {}
+}
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = v => Number(v) || 0;
+// Streamlit embeds the shared UI in an iframe; keep these effects there only.
+const COLLECTION_FX = !!(window.parent && window.parent !== window);
+function collectionFx(v){
+  if(!COLLECTION_FX || v == null || v === '') return '';
+  const n = parseFloat(String(v).replace(/[%,]/g,''));
+  if(!isFinite(n)) return '';
+  if(n >= 100) return '<span class="ed-fx ed-fx-burst" aria-hidden="true" title="Collection 100% or above"></span>';
+  if(n >= 85) return '<span class="ed-fx ed-fx-burn" aria-hidden="true" title="Collection 85% or above"></span>';
+  return '';
+}
+const fmt = (v, d=0) => (v == null || v === '') ? '—' : num(v).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d});
+const pct = (v,d=1) => (v == null || v === '') ? '—' : fmt(v,d)+'%';
+const money = v => (v == null) ? '—' : '₹'+fmt(v,0);
+const monthLabel = key => { const p=String(key||'').split('-'); const names=['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return p.length===2 ? names[Number(p[1])]+' '+p[0] : key; };
+const shortDate = key => { const p=String(key||'').split('-'); const names=['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return p.length===3 ? Number(p[2])+' '+names[Number(p[1])]+' '+p[0] : key; };
+const esdTitle = e => String(e).charAt(0)+String(e).slice(1).toLowerCase();
+const ESD_ORDER = ['Chilapathar ESD','Jonai ESD'];
+const ADMIN_PASSWORD = '40007735';
+const SRC_DAILY = 'Daily sub-division folder 1O-H-LG6fWvk3sNefKinNANltlZ-C5-Kk / YYYY / MONTH / DD.csv';
+const SRC_PERF = 'APDCL Performance CSV folder 1wk8VTDrcVDZKiPAfOct3kBu64ItRpvdp';
+const SRC_BILL = 'Billing workbooks folder 1eB6NCEKIaJPv-9PBScEBQM6-X-3NpG8b / CHILAPATHAR 1psFeUbsmSjY96JtG_40ZyYIjGwYUZ4EV / JONAI 1L9WtEsuSmZD4N48LDavx7u83_Bu1CBi-';
+const SRC_OUT = 'billingPaymentStatus folder 1zpjDIb2qhqR0QhBBW8PP9UZi1q9QKLfZ / CHILAPATHAR 1NycH8zZ6bIqi4UmhDmIXQ8145RktKC_E / JONAI 1af6ftDAPL2WpRDXat-oD70iGHgTFhFCv';
+const SRC_SHEET = 'NLEC REV DATA sheet 1uYz9cpL0FH53cf13259DsRxfMMtrEZQY / tabs BE, CE, AT&C Loss';
+const FORMULA_ROWS = [
+  {tab:'Daily',metric:'Date',source:SRC_DAILY,formula:'YYYY-MM-DD from YYYY / MONTH / DD.csv path; shown as a Date column only when more than one date is selected.'},
+  {tab:'Daily',metric:'Sub Division Name',source:SRC_DAILY,formula:'Source column Sub Division Name; Chilapathar/Jonai ED rows feed the ED tables, all others feed NLEC.'},
+  {tab:'Daily',metric:'Total Consumer',source:SRC_DAILY,formula:'Source column Total Consumer, used as provided.'},
+  {tab:'Daily',metric:'Total Billable Consumer',source:SRC_DAILY,formula:'Source column Total Billable Consumer, used as provided.'},
+  {tab:'Daily',metric:'Total Billed',source:SRC_DAILY,formula:'Source column Total Billed, used as provided.'},
+  {tab:'Daily',metric:'Billing %',source:SRC_DAILY,formula:'Source column Billing % (definition: Total Billed ÷ Total Billable Consumer × 100).'},
+  {tab:'Daily',metric:'Arrear Demand',source:SRC_DAILY,formula:'Source column Arread Demand (CSV spelling), displayed as Arrear Demand.'},
+  {tab:'Daily',metric:'Currend Demand',source:SRC_DAILY,formula:'Source column Currend Demand, used as provided; header spelling preserved.'},
+  {tab:'Daily',metric:'Arrear Collection (Consolidated)',source:SRC_DAILY,formula:'Source column Arrear Collection (Consolidated), used as provided.'},
+  {tab:'Daily',metric:'Collection',source:SRC_DAILY,formula:'Source column Total Collection, displayed as Collection.'},
+  {tab:'Daily',metric:'Paid Consumer %',source:SRC_DAILY,formula:'Paid Consumer Count (Consolidated) ÷ Total Billed × 100.'},
+  {tab:'Daily',metric:'Collection %',source:SRC_DAILY,formula:'Source column Collection %, used as provided.'},
+  {tab:'Daily',metric:'NLEC sub-division rows',source:SRC_DAILY,formula:'All non-ED sub-division rows from the same dated CSV; same field rules as ED.'},
+  {tab:'Revenue',metric:'ESD',source:SRC_PERF,formula:'Division/Sub Division columns in the performance CSV, normalized to Chilapathar ESD / Jonai ESD.'},
+  {tab:'Revenue',metric:'Month',source:SRC_PERF,formula:'YYYY-MM key parsed from the performance report filename.'},
+  {tab:'Revenue',metric:'Quarter',source:SRC_PERF,formula:'Q1–Q4 derived from the month number; quarter selection overrides the month selector.'},
+  {tab:'Revenue',metric:'Total consumers',source:SRC_PERF,formula:'Source column Total Consumers, used as provided.'},
+  {tab:'Revenue',metric:'Billable consumers',source:SRC_PERF,formula:'Source column Billable Consumers, used as provided.'},
+  {tab:'Revenue',metric:'Consumer billed',source:SRC_PERF,formula:'Source column Consumer Billed, used as provided.'},
+  {tab:'Revenue',metric:'Billing %',source:SRC_PERF,formula:'Consumer Billed ÷ Billable Consumers × 100.'},
+  {tab:'Revenue',metric:'Arrear demand',source:SRC_PERF,formula:'Source column Arrear Demand, used as provided.'},
+  {tab:'Revenue',metric:'Arrear collection',source:SRC_PERF,formula:'Source column Arrear Collection, used as provided.'},
+  {tab:'Revenue',metric:'BE %',source:SRC_SHEET,formula:'BE tab; month column mapped from the ESD name rows.'},
+  {tab:'Revenue',metric:'CE %',source:SRC_SHEET,formula:'CE tab; month column mapped from the ESD name rows. CE is the highlighted KPI.'},
+  {tab:'Revenue',metric:'AT&C Loss %',source:SRC_SHEET,formula:'100 − (BE% × CE% ÷ 100). Use the sheet value when it is within ±2 points of the calculated value; otherwise use the calculated value.'},
+  {tab:'Revenue',metric:'Monthly table / charts',source:SRC_PERF+' + '+SRC_SHEET,formula:'Rows filtered by ESD, year, month or quarter; charts show the latest selected month.'},
+  {tab:'Billing',metric:'Month / report',source:SRC_BILL,formula:'YYYY-MM key parsed from the billing workbook filename.'},
+  {tab:'Billing',metric:'Bills processed',source:SRC_BILL,formula:'Count of workbook rows with Consumer No or Consumer Name.'},
+  {tab:'Billing',metric:'Billing %',source:SRC_PERF,formula:'Consumer Billed ÷ Billable Consumers × 100 from the matching revenue performance report.'},
+  {tab:'Billing',metric:'eSuvidha bills',source:SRC_BILL,formula:'Count of rows where Updated By contains eSuvidha.'},
+  {tab:'Billing',metric:'eSuvidha Billing %',source:SRC_BILL,formula:'eSuvidha bills ÷ bills processed × 100.'},
+  {tab:'Billing',metric:'Category Code Name',source:SRC_BILL,formula:'Source column Category Code Name; category rows group all billing-quality counts.'},
+  {tab:'Billing',metric:'Bills',source:SRC_BILL,formula:'Count of rows in the category for the selected workbook.'},
+  {tab:'Billing',metric:'0 units',source:SRC_BILL,formula:'Rows where UNIB = 0; zero rows are included.'},
+  {tab:'Billing',metric:'<10 units',source:SRC_BILL,formula:'Rows where UNIB < 10, including zero.'},
+  {tab:'Billing',metric:'0-unit %',source:SRC_BILL,formula:'0 units ÷ bills × 100 for the category.'},
+  {tab:'Billing',metric:'Defective meters',source:SRC_BILL,formula:'Rows where Metering Status contains DEFECTIVE.'},
+  {tab:'Billing',metric:'Estimated billing',source:SRC_BILL,formula:'Rows where Billing Status contains ESTIMATED.'},
+  {tab:'Billing',metric:'Defective + estimated',source:SRC_BILL,formula:'Rows where the meter is DEFECTIVE and the bill is ESTIMATED (overlap counted separately).'},
+  {tab:'Billing',metric:'Consumer No / Consumer Name',source:SRC_BILL,formula:'Source columns Consumer No and Consumer Name.'},
+  {tab:'Billing',metric:'Bill date',source:SRC_BILL,formula:'Source column Bill Date, displayed as provided.'},
+  {tab:'Billing',metric:'Billing status',source:SRC_BILL,formula:'Source column Billing Status, displayed as provided.'},
+  {tab:'Billing',metric:'Metering status',source:SRC_BILL,formula:'Source column Metering Status, displayed as provided.'},
+  {tab:'Billing',metric:'Units billed',source:SRC_BILL,formula:'Source field UNIB, displayed per consumer row.'},
+  {tab:'Billing',metric:'Issues',source:SRC_BILL,formula:'Derived tags: 0 units billed; Less than 10 units billed; Defective meters · 0 units; Defective meters · <10 units.'},
+  {tab:'Billing',metric:'Consumer exception rows',source:SRC_BILL,formula:'Rows with UNIB < 10, filtered by issue, ESD, category, billing status and metering status.'},
+  {tab:'Outstanding',metric:'As-on date',source:SRC_OUT,formula:'Current app date; used for all ageing and payment-age calculations.'},
+  {tab:'Outstanding',metric:'ESD',source:SRC_OUT,formula:'Chilapathar / Jonai folder selection.'},
+  {tab:'Outstanding',metric:'Name (category / feeder)',source:SRC_OUT,formula:'Source column Category or Feeder Name depending on the table.'},
+  {tab:'Outstanding',metric:'Outstanding',source:SRC_OUT,formula:'Sum of source column Outstanding.'},
+  {tab:'Outstanding',metric:'Consumers',source:SRC_OUT,formula:'Count of consumer rows in the group.'},
+  {tab:'Outstanding',metric:'TDC outstanding',source:SRC_OUT,formula:'Rows where Connection Status = TDC; sum by category or feeder.'},
+  {tab:'Outstanding',metric:'Defective meters',source:SRC_OUT,formula:'Rows where Meter Status contains DEFECTIVE.'},
+  {tab:'Outstanding',metric:'Indexed / Not indexed',source:SRC_OUT,formula:'Indexed = Yes / Y / True / 1; Not indexed = all other values.'},
+  {tab:'Outstanding',metric:'Indexed % / Not indexed %',source:SRC_OUT,formula:'Indexed ÷ feeder consumers × 100; Not indexed % = 100 − Indexed %.'},
+  {tab:'Outstanding',metric:'≥3 months',source:SRC_OUT,formula:'Cumulative bucket: full months from Last Payment Date to as-on date ≥ 3.'},
+  {tab:'Outstanding',metric:'≥6 months',source:SRC_OUT,formula:'Cumulative bucket: full months from Last Payment Date to as-on date ≥ 6.'},
+  {tab:'Outstanding',metric:'>12 months',source:SRC_OUT,formula:'Cumulative bucket: full months from Last Payment Date to as-on date > 12.'},
+  {tab:'Outstanding',metric:'Consumer No / Consumer Name',source:SRC_OUT,formula:'Source columns Consumer No and Consumer Name.'},
+  {tab:'Outstanding',metric:'Phone No',source:SRC_OUT,formula:'Source column Mobile No, displayed as Phone No.'},
+  {tab:'Outstanding',metric:'Category / Feeder',source:SRC_OUT,formula:'Source columns Category and Feeder Name.'},
+  {tab:'Outstanding',metric:'Last payment',source:SRC_OUT,formula:'Source column Last Payment Date, displayed as provided.'},
+  {tab:'Outstanding',metric:'No-payment months',source:SRC_OUT,formula:'Full calendar months from Last Payment Date to the as-on date.'},
+  {tab:'Outstanding',metric:'Payment Age',source:SRC_OUT,formula:'Label from No-payment months: ≥2, ≥3, ≥5, ≥6 or >12 months.'},
+  {tab:'Outstanding',metric:'Connection / Meter',source:SRC_OUT,formula:'Source columns Connection Status and Meter Status.'},
+  {tab:'Outstanding',metric:'Ageing amount floor / search / sort',source:SRC_OUT,formula:'Client-side filters on Outstanding amount, text search and ascending/descending amount sort.'},
+  {tab:'Outstanding',metric:'GHOST / DUMMY feeders',source:SRC_OUT,formula:'Feeders named GHOST or DUMMY are unchecked by default in the consumer table filter.'}
+];
+let storedAdmin = false;
+try { storedAdmin = sessionStorage.getItem('edAdmin') === '1'; } catch (e) {}
+let DATA = null;
+const S = {tab:'daily',admin:storedAdmin,dailyDates:null,nlecDates:null,
+  revEsd:'BOTH',revYear:'',revMonth:'',revQuarters:null,billEsd:'BOTH',billYear:'',billMonth:'',billIssueSel:null,billIssueSearch:'',
+  billIssueEsds:null,billIssueCats:null,billIssueStatuses:null,billIssueMeters:null,
+  outEsd:'BOTH',outYear:'',outMonth:'',outAgeSearch:'',outAgeMinAmount:'',outAgeSort:'months',
+  outAgeMonths:null,outAgeCats:null,outAgeEsds:null,outFeeders:null,outConnections:null,outMeters:null,
+  periodTouched:{daily:false,rev:false,bill:false,out:false}};
+const TABLES = {};
+
+function options(el, list, selected){
+  el.innerHTML = list.map(o => `<option value="${esc(o.v)}"${String(o.v)===String(selected)?' selected':''}>${esc(o.t)}</option>`).join('');
+}
+function fillSelect(id, opts, selected){ const e=$(id); if(e) options(e,opts,selected); }
+const MONTH_FULL=['','January','February','March','April','May','June','July','August','September','October','November','December'];
+const yearsFrom = keys => [...new Set(keys.map(k=>String(k).slice(0,4)))].sort().reverse();
+const monthsFrom = keys => [...new Set(keys.map(k=>String(k).slice(5,7)))].sort();
+const yearOpts = keys => [{v:'',t:'All years'}].concat(yearsFrom(keys).map(y=>({v:y,t:y})));
+const monthOpts = (keys,year) => [{v:'',t:'All months'}].concat(monthsFrom(keys.filter(k=>!year||String(k).startsWith(year+'-')))
+  .map(m=>({v:m,t:MONTH_FULL[Number(m)]||m})));
+const matchPeriod = (key,year,month) => (!year||String(key).startsWith(year+'-')) && (!month||String(key).slice(5,7)===month);
+function kpiCards(id, cards){
+  let prevGroup=null;
+  $(id).innerHTML = cards.map(c => {
+    const g=c.group||null;
+    const br=(prevGroup!==null&&g!==prevGroup)?'<div class="kpi-break"></div>':'';
+    prevGroup=g;
+    return br+`<div class="kpi ${c.color||''}"><div class="k-label">${esc(c.label)}</div>
+    <div class="k-value">${esc(c.value)}</div><div class="k-sub">${esc(c.sub||'')}</div></div>`;
+  }).join('') || '<div class="empty">No data</div>';
+}
+function bars(id, rows, opt={}){
+  const rows2 = rows.slice(0,opt.limit||14);
+  if(!rows2.length){ $(id).innerHTML='<div class="empty">No data available</div>'; return; }
+  const max = Math.max(...rows2.map(r=>Math.abs(num(r.value))), opt.min||1);
+  const color = opt.color || 'linear-gradient(90deg,#1b8fd0,#0f9b8e)';
+  $(id).innerHTML = rows2.map(r=>{
+    const w = Math.max(1.5, Math.abs(num(r.value))/max*100);
+    const text = r.display != null ? r.display : fmt(r.value,opt.dec==null?0:opt.dec);
+    const outside = w < 30;
+    return `<div class="bar-row"><span class="bar-label" title="${esc(r.name)}">${esc(r.name)}</span>
+      <div class="bar-track"><div class="bar-fill" style="width:${w}%;background:${r.color||color}"></div>
+      <span class="bar-val ${outside?'':'out'}">${esc(text)}</span></div></div>`;
+  }).join('');
+}
+const ROW_PAGE = 250;
+function drawTable(key){
+  const t=TABLES[key]; if(!t) return;
+  const el=document.getElementById(key); if(!el) return;
+  const all=t.viewRows||t.rows||[];
+  const rows=all.slice(0,t.limit||ROW_PAGE);
+  const body = rows.length ? rows.map(r=>`<tr>${t.cols.map(c=>{
+    const fx = c.label === 'Collection %' ? collectionFx(r[c.key]) : '';
+    return `<td class="${c.l?'l':''}">${fx}${c.raw?num(r[c.key]).toLocaleString('en-IN',{maximumFractionDigits:2}):esc(r[c.key])}</td>`;
+  }).join('')}</tr>`).join('')
+    : `<tr><td colspan="${t.cols.length}" class="empty">No data available</td></tr>`;
+  const more = all.length>rows.length
+    ? `<button type="button" class="show-more" data-show-more="${esc(key)}">Show more · ${fmt(all.length-rows.length)} remaining</button>` : '';
+  el.innerHTML = `<div class="table-wrap"><table><thead><tr>${t.cols.map(c=>`<th class="${c.l?'l':''}">${esc(c.label)}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>${more}`;
+}
+function table(id, cols, rows, key, rawRows){
+  TABLES[key] = {cols,rows:rawRows||rows,viewRows:rows,limit:ROW_PAGE};
+  drawTable(key);
+}
+function exportTable(key){
+  const t=TABLES[key]; if(!t) return;
+  const lines=[t.cols.map(c=>'"'+c.label.replace(/"/g,'""')+'"').join(',')];
+  t.rows.forEach(r=>lines.push(t.cols.map(c=>'"'+String(r[c.key]==null?'':r[c.key]).replace(/"/g,'""')+'"').join(',')));
+  const blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=key+'.csv'; a.click(); URL.revokeObjectURL(a.href);
+}
+function renderSources(){
+  if(!DATA) return;
+  const rows=(DATA.sources||[]).map(s=>({kind:s.kind||'',name:s.name||'',id:s.id||''}));
+  table('sourceTable',[{key:'kind',label:'Kind',l:true},{key:'name',label:'Name',l:true},{key:'id',label:'ID',l:true}],rows,'sourceTable',rows);
+  table('formulaTable',[{key:'tab',label:'Tab',l:true},{key:'metric',label:'Metric / field',l:true},
+    {key:'source',label:'Source',l:true},{key:'formula',label:'Formula / rule',l:true}],FORMULA_ROWS,'formulaTable',FORMULA_ROWS);
+}
+function applyAdmin(){
+  document.body.classList.toggle('admin',!!S.admin);
+  const b=$('#adminBtn');
+  b.textContent=S.admin?'🔓 Admin':'🔒 Admin';
+  b.classList.toggle('admin-on',!!S.admin);
+  if(S.admin) renderSources();
+  try { if(window.__EDChrome) window.__EDChrome.setAdmin(!!S.admin); } catch (e) {}
+}
+function openAdmin(){
+  $('#adminPassword').value=''; $('#adminError').textContent='';
+  $('#adminModal').classList.add('open'); $('#adminPassword').focus();
+}
+function closeAdmin(){
+  $('#adminModal').classList.remove('open'); $('#adminError').textContent='';
+}
+function loginAdmin(){
+  if($('#adminPassword').value===ADMIN_PASSWORD){
+    S.admin=true;
+    try { sessionStorage.setItem('edAdmin','1'); } catch (e) {}
+    closeAdmin(); applyAdmin();
+  } else {
+    $('#adminError').textContent='Incorrect password';
+  }
+}
+
+function selectedEsdList(which){
+  if(which==='BOTH') return DATA.esds.slice();
+  if(which==='ALL') return Object.keys(DATA.eff||{}).sort((a,b)=>ESD_ORDER.indexOf(a)-ESD_ORDER.indexOf(b)||a.localeCompare(b));
+  return [which];
+}
+function esdRank(e){
+  const s=String(e).toLowerCase();
+  return s.includes('chilapathar')?0:s.includes('jonai')?1:99;
+}
+function orderedEsds(esds){
+  return esds.slice().sort((a,b)=>esdRank(a)-esdRank(b)||String(a).localeCompare(String(b)));
+}
+const cardLabel=(multi,e,text)=>multi?esdTitle(e)+' · '+text:text;
+const quarterOf = key => 'Q'+Math.ceil(Number(String(key).slice(5,7))/3);
+const quarterOpts = keys => [...new Set(keys.map(quarterOf))].sort();
+function revRows(esd, year, month, matcher){
+  const out=[];
+  DATA.perf[esd] && Object.keys(DATA.perf[esd]).forEach(k=>{
+    if(!matchPeriod(k,year,month) || (matcher && !matcher(k))) return;
+    out.push({esd,key:k,...DATA.perf[esd][k]});
+  });
+  return out.sort((a,b)=>a.key.localeCompare(b.key));
+}
+function billRows(esd, year, month){
+  const out=[];
+  DATA.billing[esd] && Object.keys(DATA.billing[esd]).forEach(k=>{
+    if(!matchPeriod(k,year,month)) return;
+    out.push(DATA.billing[esd][k]);
+  });
+  return out.sort((a,b)=>a.key.localeCompare(b.key));
+}
+
+function renderDaily(){
+  let dateMap=DATA.daily_dates||{};
+  if(!Object.keys(dateMap).length && DATA.daily) dateMap={[DATA.daily.date]:DATA.daily};
+  const allDates=Object.keys(dateMap).sort();
+  const dateCol={key:'date',label:'Date',l:true};
+  const cols=[
+    {key:'name',label:'Sub Division Name',l:true},
+    {key:'total_consumer',label:'Total Consumer'},
+    {key:'billable_consumer',label:'Total Billable Consumer'},
+    {key:'total_billed',label:'Total Billed'},
+    {key:'billing_pct',label:'Billing %'},
+    {key:'arrear_demand',label:'Arrear Demand'},
+    {key:'current_demand',label:'Currend Demand'},
+    {key:'arrear_collection',label:'Arrear Collection (Consolidated)'},
+    {key:'total_collection',label:'Total Collection'},
+    {key:'paid_pct',label:'Paid Consumer %'},
+    {key:'collection_pct',label:'Collection %'}
+  ];
+  const edCols=[
+    {key:'billing_pct',label:'Billing %'},
+    {key:'current_demand',label:'Currend Demand'},
+    {key:'collection',label:'Collection'},
+    {key:'paid_pct',label:'Paid Consumer %'},
+    {key:'collection_pct',label:'Collection %'}
+  ];
+  if(!allDates.length){
+    $('#dailyDate').textContent='not available';
+    $('#dailyEdHint').textContent=''; $('#dailyNlecHint').textContent='';
+    fillCheckDropdown('ddDailyDatePanel',allDates,[],shortDate);
+    fillCheckDropdown('ddNlecDatePanel',allDates,[],shortDate);
+    ddButtonLabel('ddDailyDateBtn','ED Date',[],allDates,shortDate);
+    ddButtonLabel('ddNlecDateBtn','NLEC Date',[],allDates,shortDate);
+    ['dailyEdChilapatharTable','dailyEdJonaiTable'].forEach(id=>table(id,edCols,[],id,[]));
+    table('dailyNlecTable',cols,[],'dailyNlecTable',[]);
+    return;
+  }
+  const edSel=selectedValues('dailyDates',allDates,allDates.slice(-1)).sort();
+  const nlecSelected=selectedValues('nlecDates',allDates,allDates.slice(-1)).sort();
+  const nlecSel=nlecSelected.length?nlecSelected:allDates.slice(-1);
+  fillCheckDropdown('ddDailyDatePanel',allDates,edSel,shortDate);
+  fillCheckDropdown('ddNlecDatePanel',allDates,nlecSel,shortDate);
+  ddButtonLabel('ddDailyDateBtn','ED Date',edSel,allDates,shortDate);
+  ddButtonLabel('ddNlecDateBtn','NLEC Date',nlecSel,allDates,shortDate);
+  const edSnaps=edSel.map(k=>dateMap[k]).filter(Boolean);
+  const nlecSnaps=nlecSel.map(k=>dateMap[k]).filter(Boolean);
+  const edLabels=edSel.map(shortDate);
+  const nlecLabels=nlecSel.map(shortDate);
+  $('#dailyDate').textContent=(edLabels.length?edLabels.join(', '):'none')+' · '+allDates.length+' dates available';
+  $('#dailyEdHint').textContent=(edLabels.length?edLabels.join(', '):'none')+' · Chilapathar & Jonai';
+  $('#dailyNlecHint').textContent=nlecSnaps.reduce((n,s)=>n+(s.nlec||[]).length,0)+' ESD row(s) · '+nlecLabels.join(', ');
+  const showEdCols=edSel.length>1?[dateCol].concat(edCols):edCols;
+  const showCols=nlecSel.length>1?[dateCol].concat(cols):cols;
+  const view=(r,label)=>({
+    date:label,
+    name:r.esd||r.name,
+    total_consumer:fmt(r.total_consumer),
+    billable_consumer:fmt(r.billable_consumer),
+    total_billed:fmt(r.total_billed),
+    billing_pct:pct(r.billing_pct),
+    arrear_demand:fmt(r.arrear_demand),
+    current_demand:fmt(r.current_demand),
+    arrear_collection:fmt(r.arrear_collection),
+    total_collection:fmt(r.total_collection),
+    collection:fmt(r.total_collection),
+    paid_pct:r.paid_pct==null?'—':pct(r.paid_pct),
+    collection_pct:pct(r.collection_pct)
+  });
+  const ed=(k,id)=>{
+    const rows=edSnaps.flatMap(s=>(s.ed&&s.ed[k])?[view(s.ed[k],shortDate(s.date))]:[]);
+    table(id,showEdCols,rows,id,rows);
+  };
+  ed('Chilapathar ESD','dailyEdChilapatharTable');
+  ed('Jonai ESD','dailyEdJonaiTable');
+  const nlec=nlecSnaps.flatMap(s=>(s.nlec||[]).map(r=>view(r,shortDate(s.date))));
+  table('dailyNlecTable',showCols,nlec,'dailyNlecTable',nlec);
+}
+
+function renderRevenue(){
+  fillSelect('revEsd',[{v:'BOTH',t:'Chilapathar + Jonai'}].concat(DATA.esds.map(e=>({v:e,t:esdTitle(e)}))) ,S.revEsd);
+  fillSelect('revYear',yearOpts(DATA.months),S.revYear);
+  const allQuarters=quarterOpts(DATA.months||[]);
+  const quarterSel=selectedValues('revQuarters',allQuarters,[]).sort();
+  const quarterActive=quarterSel.length>0;
+  fillSelect('revMonth',monthOpts(DATA.months,S.revYear),quarterActive?'':S.revMonth);
+  $('#revMonth').disabled=quarterActive;
+  $('#revMonth').title=quarterActive?'Quarter selection overrides Month':'';
+  fillCheckDropdown('ddRevQuarterPanel',allQuarters,quarterSel,v=>v);
+  ddButtonLabel('ddRevQuarterBtn','Quarter',quarterSel,allQuarters,v=>v);
+  const esds=orderedEsds(selectedEsdList(S.revEsd));
+  const effFor=(e,k)=> (DATA.eff[DATA.esd_sheet_names[e]]||{})[k]||{};
+  const matchRev=k=>!quarterActive||quarterSel.includes(quarterOf(k));
+  const rows=esds.flatMap(e=>revRows(e,S.revYear,quarterActive?'':S.revMonth,matchRev));
+  const latest={}; rows.forEach(r=>{ if(!latest[r.esd]||r.key>latest[r.esd].key) latest[r.esd]=r; });
+  kpiCards('revKpis',esds.flatMap(e=>{
+    const r=latest[e]; if(!r) return [{label:esdTitle(e)+' · snapshot',value:'—',sub:'no data',group:e}];
+    return [
+      {label:esdTitle(e)+' · Total consumers',value:fmt(r.total_consumers),sub:'billable '+fmt(r.billable_consumers),group:e},
+      {label:esdTitle(e)+' · Consumer billed',value:fmt(r.consumer_billed),sub:'billing '+pct(r.billing_pct),color:'blue',group:e},
+      {label:esdTitle(e)+' · Arrear demand',value:fmt(r.arrear_demand),sub:'collection '+fmt(r.arrear_collection),color:'amber',group:e},
+      {label:esdTitle(e)+' · CE',value:pct(effFor(e,r.key).ce),sub:monthLabel(r.key),color:'ce-highlight',group:e},
+      {label:esdTitle(e)+' · BE',value:pct(effFor(e,r.key).be),sub:monthLabel(r.key),group:e},
+      {label:esdTitle(e)+' · AT&C Loss',value:pct(effFor(e,r.key).atn),sub:monthLabel(r.key),color:e==='Jonai'?'amber':'',group:e}
+    ];
+  }));
+  $('#revHint').textContent = (quarterActive?quarterSel.join(', ')+' · ':'')+
+    rows.length+' month row(s) · latest '+(rows.length?rows.map(r=>r.key).sort().pop():'—');
+  bars('revBillChart',esds.map(e=>({name:e,value:num((latest[e]||{}).billing_pct),display:pct((latest[e]||{}).billing_pct)})),{dec:1});
+  bars('revCeChart',esds.map(e=>({name:e,value:num(effFor(e,(latest[e]||{}).key).ce),display:pct(effFor(e,(latest[e]||{}).key).ce)}),{dec:1,color:'linear-gradient(90deg,#7c5cff,#2aa8c8)'}));
+  table('revTable',[
+    {key:'esd',label:'ESD',l:true},{key:'key',label:'Month',l:true},{key:'total_consumers',label:'Total consumers'},
+    {key:'billable_consumers',label:'Billable consumers'},{key:'consumer_billed',label:'Consumer billed'},
+    {key:'billing_pct',label:'Billing %'},{key:'arrear_demand',label:'Arrear demand'},
+    {key:'arrear_collection',label:'Arrear collection'},{key:'be',label:'BE %'},{key:'ce',label:'CE %'},{key:'atn',label:'AT&C Loss %'}
+  ],rows.map(r=>{const x=effFor(r.esd,r.key);return {esd:r.esd,key:monthLabel(r.key),
+    total_consumers:fmt(r.total_consumers),billable_consumers:fmt(r.billable_consumers),consumer_billed:fmt(r.consumer_billed),
+    billing_pct:pct(r.billing_pct),arrear_demand:fmt(r.arrear_demand),arrear_collection:fmt(r.arrear_collection),
+    be:pct(x.be),ce:pct(x.ce),atn:pct(x.atn)};}),'revTable');
+}
+
+function renderBilling(){
+  fillSelect('billEsd',[{v:'BOTH',t:'Chilapathar + Jonai'}].concat(DATA.esds.map(e=>({v:e,t:esdTitle(e)}))),S.billEsd);
+  fillSelect('billYear',yearOpts(DATA.billing_months),S.billYear);
+  fillSelect('billMonth',monthOpts(DATA.billing_months,S.billYear),S.billMonth);
+  const esds=orderedEsds(selectedEsdList(S.billEsd));
+  const rows=esds.flatMap(e=>billRows(e,S.billYear,S.billMonth));
+  const multi=esds.length>1;
+  const billingKpis=e=>{
+    const erows=rows.filter(r=>r.esd===e);
+    const esum=k=>erows.reduce((a,r)=>a+num((r.totals||{})[k]),0);
+    const bills=erows.reduce((a,r)=>a+num(r.rows),0);
+    const esCount=erows.reduce((a,r)=>a+num(r.esuvidha_count),0);
+    let perfRows=revRows(e,S.billYear,S.billMonth);
+    if(!perfRows.length){
+      const all=revRows(e,'','');
+      perfRows=all.length?[all[all.length-1]]:[];
+    }
+    const billable=perfRows.reduce((a,r)=>a+num(r.billable_consumers),0);
+    const billed=perfRows.reduce((a,r)=>a+num(r.consumer_billed),0);
+    const billingPct=billable?billed/billable*100:0;
+    const perfMonths=[...new Set(perfRows.map(r=>monthLabel(r.key)))].join(', ');
+    const c=(label,value,sub,color)=>({label:cardLabel(multi,e,label),value,sub,color:color||'',group:multi?e:undefined});
+    return [
+      c('Bills processed',fmt(bills),erows.length+' report(s)'),
+      c('Billing %',pct(billingPct),'Consumer Billed ÷ Billable Consumers'+(perfMonths?' · '+perfMonths:''),'blue'),
+      c('eSuvidha Billing %',pct(bills?esCount/bills*100:0),'eSuvidha bills '+fmt(esCount),'green'),
+      c('0 units billed',fmt(esum('zero_units')),'UNIB = 0','amber'),
+      c('Less than 10 units',fmt(esum('less_than_10')),'UNIB < 10 (includes 0)','amber'),
+      c('Defective + estimated',fmt(esum('defective_estimated')),'meter defective & bill estimated','red')
+    ];
+  };
+  kpiCards('billKpis',esds.flatMap(billingKpis));
+  $('#billHint').textContent = rows.map(r=>r.esd+' '+r.label).join(' · ')||'No billing report found';
+  bars('billEsChart',rows.map(r=>({name:r.esd+' · '+r.label,value:r.esuvidha_pct,display:pct(r.esuvidha_pct)})),{dec:1,color:'linear-gradient(90deg,#1ea66b,#0f9b8e)',min:100});
+  const zero={}; rows.forEach(r=>r.categories.forEach(c=>{zero[c.name]=(zero[c.name]||0)+num(c.zero_units)}));
+  bars('billZeroChart',Object.entries(zero).map(([k,v])=>({name:k,value:v})),{color:'linear-gradient(90deg,#f5a524,#e5484d)'});
+  const unitRows=[],defRows=[];
+  rows.forEach(r=>r.categories.forEach(c=>{
+    unitRows.push({esd:r.esd,month:r.label,category:c.name,total:c.total,zero:c.zero_units,lt10:c.less_than_10,zpct:c.total?num(c.zero_units)/c.total*100:0});
+    defRows.push({esd:r.esd,month:r.label,category:c.name,total:c.total,defective:c.defective,estimated:c.estimated,both:c.defective_estimated});
+  }));
+  table('billUnitsTable',[{key:'esd',label:'ESD',l:true},{key:'month',label:'Month',l:true},{key:'category',label:'Category Code Name',l:true},
+    {key:'total',label:'Bills'},{key:'zero',label:'0 units'},{key:'lt10',label:'<10 units'},{key:'zpct',label:'0-unit %'}],
+    unitRows.map(r=>({...r,zpct:pct(r.zpct)})),'billUnitsTable');
+  table('billDefTable',[{key:'esd',label:'ESD',l:true},{key:'month',label:'Month',l:true},{key:'category',label:'Category Code Name',l:true},
+    {key:'total',label:'Bills'},{key:'defective',label:'Defective meters'},{key:'estimated',label:'Estimated billing'},
+    {key:'both',label:'Defective + estimated'}],defRows,'billDefTable');
+  table('billEsTable',[{key:'esd',label:'ESD',l:true},{key:'month',label:'Month',l:true},{key:'rows',label:'Bills'},
+    {key:'esuvidha_count',label:'eSuvidha bills'},{key:'pct',label:'eSuvidha Billing %'}],
+    rows.map(r=>({esd:r.esd,month:r.label,rows:r.rows,esuvidha_count:r.esuvidha_count,pct:pct(r.esuvidha_pct)})),'billEsTable');
+
+  const baseIssueRows=rows.flatMap(r=>(r.consumers||[]).map(c=>({
+    esd:esdTitle(c.esd||r.esd),month:monthLabel(r.key),consumer:c.consumer,name:c.name,
+    category:c.category,bill_date:c.bill_date,status:c.status||'UNKNOWN',meter:c.meter||'UNKNOWN',
+    units:num(c.units),defective:!!c.defective
+  })));
+  const issueOptions=BILL_ISSUE_OPTIONS.map(o=>o.v);
+  const issueSel=selectedValues('billIssueSel',issueOptions);
+  const issueText=v=>(BILL_ISSUE_OPTIONS.find(o=>o.v===v)||{}).t||v;
+  const allIssueCats=[...new Set(baseIssueRows.map(r=>r.category))].sort((a,b)=>String(a).localeCompare(String(b)));
+  const allIssueEsds=[...new Set(baseIssueRows.map(r=>r.esd))].sort((a,b)=>
+    ESD_ORDER.indexOf(a+' ESD')-ESD_ORDER.indexOf(b+' ESD')||String(a).localeCompare(String(b)));
+  const allIssueStatuses=[...new Set(baseIssueRows.map(r=>r.status))].sort((a,b)=>String(a).localeCompare(String(b)));
+  const allIssueMeters=[...new Set(baseIssueRows.map(r=>r.meter))].sort((a,b)=>String(a).localeCompare(String(b)));
+  const issueEsdSel=selectedValues('billIssueEsds',allIssueEsds);
+  const issueCatSel=selectedValues('billIssueCats',allIssueCats);
+  const issueStatusSel=selectedValues('billIssueStatuses',allIssueStatuses);
+  const issueMeterSel=selectedValues('billIssueMeters',allIssueMeters);
+  fillCheckDropdown('ddBillEsdPanel',allIssueEsds,issueEsdSel,v=>v);
+  fillCheckDropdown('ddBillCatPanel',allIssueCats,issueCatSel,v=>v);
+  fillCheckDropdown('ddBillStatusPanel',allIssueStatuses,issueStatusSel,v=>v);
+  fillCheckDropdown('ddBillMeterPanel',allIssueMeters,issueMeterSel,v=>v);
+  fillCheckDropdown('ddBillIssuePanel',issueOptions,issueSel,issueText);
+  ddButtonLabel('ddBillEsdBtn','ESD',issueEsdSel,allIssueEsds,v=>v);
+  ddButtonLabel('ddBillCatBtn','Category',issueCatSel,allIssueCats,v=>v);
+  ddButtonLabel('ddBillStatusBtn','Billing status',issueStatusSel,allIssueStatuses,v=>v);
+  ddButtonLabel('ddBillMeterBtn','Metering status',issueMeterSel,allIssueMeters,v=>v);
+  ddButtonLabel('ddBillIssueBtn','Billing issues',issueSel,issueOptions,issueText);
+  $('#billIssueSearch').value=S.billIssueSearch;
+  const iq=(S.billIssueSearch||'').trim().toLowerCase();
+  const issueRows=baseIssueRows.filter(r=>issueSel.some(v=>billIssueMatch(r,v))&&
+    issueEsdSel.includes(r.esd) && issueCatSel.includes(r.category) &&
+    issueStatusSel.includes(r.status) && issueMeterSel.includes(r.meter) &&
+    (!iq||[r.esd,r.month,r.consumer,r.name,r.category,r.status,r.meter].some(v=>String(v||'').toLowerCase().includes(iq))))
+    .sort((a,b)=>a.units-b.units||b.esd.localeCompare(a.esd)||b.month.localeCompare(a.month)||
+      String(a.consumer).localeCompare(String(b.consumer)));
+  const issuesOf=r=>BILL_ISSUE_OPTIONS.filter(o=>billIssueMatch(r,o.v)).map(o=>o.t).join(', ');
+  const countIssue=v=>issueRows.filter(r=>billIssueMatch(r,v)).length;
+  const issueScopeParts=[];
+  if(issueEsdSel.length!==allIssueEsds.length) issueScopeParts.push(issueEsdSel.length+'/'+allIssueEsds.length+' ESD');
+  if(issueCatSel.length!==allIssueCats.length) issueScopeParts.push(issueCatSel.length+'/'+allIssueCats.length+' categories');
+  if(issueStatusSel.length!==allIssueStatuses.length) issueScopeParts.push(issueStatusSel.length+'/'+allIssueStatuses.length+' billing statuses');
+  if(issueMeterSel.length!==allIssueMeters.length) issueScopeParts.push(issueMeterSel.length+'/'+allIssueMeters.length+' metering statuses');
+  const issueScope=issueScopeParts.length?' · '+issueScopeParts.join(' · '):'';
+  $('#billConsumerHint').textContent=issueRows.length+' consumer(s) · 0 units '+fmt(countIssue('zero'))+
+    ' · <10 units '+fmt(countIssue('lt10'))+' · defective 0 units '+fmt(countIssue('defZero'))+
+    ' · defective <10 units '+fmt(countIssue('defLt10'))+issueScope;
+  const issueCols=[
+    {key:'esd',label:'ESD',l:true},{key:'month',label:'Month',l:true},
+    {key:'consumer',label:'Consumer No',l:true},{key:'name',label:'Consumer Name',l:true},
+    {key:'category',label:'Category Code Name',l:true},{key:'bill_date',label:'Bill date',l:true},
+    {key:'status',label:'Billing status',l:true},{key:'meter',label:'Metering status',l:true},
+    {key:'units',label:'Units billed'},{key:'issues',label:'Issues',l:true}
+  ];
+  const issueDisplay=issueRows.map(r=>({...r,issues:issuesOf(r)}));
+  table('billIssueTable',issueCols,issueDisplay,'billIssueTable',issueDisplay);
+}
+
+function bucketsFrom(dist, asKey){
+  const out={m3:{count:0,amount:0},m6:{count:0,amount:0},m12:{count:0,amount:0}};
+  const [ay,am]=asKey.split('-').map(Number);
+  Object.entries(dist||{}).forEach(([key,v])=>{
+    const [py,pm]=key.split('-').map(Number);
+    const elapsed=(ay-py)*12+(am-pm);
+    if(elapsed>=3){ out.m3.count+=num(v.count); out.m3.amount+=num(v.amount); }
+    if(elapsed>=6){ out.m6.count+=num(v.count); out.m6.amount+=num(v.amount); }
+    if(elapsed>12){ out.m12.count+=num(v.count); out.m12.amount+=num(v.amount); }
+  });
+  return out;
+}
+function elapsedMonths(paid, asOn){
+  if(!paid || !asOn) return -1;
+  const p=String(paid).slice(0,10).split('-').map(Number);
+  const a=String(asOn).slice(0,10).split('-').map(Number);
+  if(p.length!==3||a.length!==3) return -1;
+  let n=(a[0]-p[0])*12+(a[1]-p[1]);
+  if(a[2]<p[2]) n--;
+  return Math.max(n,0);
+}
+const AGE_OPTIONS = [
+  {v:'2',t:'≥2 months',min:2},{v:'3',t:'≥3 months',min:3},
+  {v:'5',t:'≥5 months',min:5},{v:'6',t:'≥6 months',min:6},
+  {v:'12',t:'>12 months',gt:12}
+];
+const DEFAULT_OFF_FEEDERS=['GHOST','GHOST CONSUMER FEEDER','DUMMY','DUMMY FEEDER'];
+const isDefaultOffFeeder = f => DEFAULT_OFF_FEEDERS.includes(String(f).trim().toUpperCase());
+const BILL_ISSUE_OPTIONS = [
+  {v:'zero',t:'0 units billed'},
+  {v:'lt10',t:'Less than 10 units billed'},
+  {v:'defZero',t:'Defective meters · 0 units billed'},
+  {v:'defLt10',t:'Defective meters · <10 units billed'}
+];
+function billIssueMatch(r,value){
+  const zero=num(r.units)===0, lt10=num(r.units)<10, def=!!r.defective;
+  return ({zero,lt10,defZero:def&&zero,defLt10:def&&lt10})[value] || false;
+}
+function ageBucketLabel(n){
+  if(n>12) return '>12 months';
+  if(n>=6) return '≥6 months';
+  if(n>=5) return '≥5 months';
+  if(n>=3) return '≥3 months';
+  if(n>=2) return '≥2 months';
+  return '<2 months';
+}
+function ageOptionMatch(n,value){
+  const o=AGE_OPTIONS.find(x=>x.v===value);
+  return o ? (o.gt ? n>o.gt : n>=o.min) : false;
+}
+function selectedValues(key,all,defaults){
+  let v=S[key];
+  if(!Array.isArray(v)) v=(defaults||all).filter(x=>all.includes(x));
+  const kept=v.filter(x=>all.includes(x));
+  S[key]=kept;
+  return kept;
+}
+function ageText(v){ const o=AGE_OPTIONS.find(x=>x.v===v); return o?o.t:v; }
+function ddButtonLabel(btnId,prefix,selected,all,labelFn){
+  let txt;
+  if(!all.length) txt='all';
+  else if(!selected.length) txt='none';
+  else if(selected.length===all.length) txt='all';
+  else {
+    const first=selected.slice(0,2).map(labelFn).join(', ');
+    txt=first+(selected.length>2?' +'+(selected.length-2):'');
+  }
+  $(btnId).textContent=prefix+' · '+txt;
+}
+function fillCheckDropdown(panelId,values,selected,labelFn){
+  const el=$(panelId);
+  if(!values.length){ el.innerHTML='<div class="empty">No options</div>'; return; }
+  el.innerHTML='<div class="dd-actions"><button type="button" data-dd-all>All</button>'+
+    '<button type="button" data-dd-none>None</button></div>'+
+    values.map(v=>`<label><input type="checkbox" value="${esc(v)}"${selected.includes(v)?' checked':''}>${esc(labelFn(v))}</label>`).join('');
+}
+function renderOutstanding(){
+  fillSelect('outEsd',[{v:'BOTH',t:'Chilapathar + Jonai'}].concat(DATA.esds.map(e=>({v:e,t:esdTitle(e)}))),S.outEsd);
+  const esds=orderedEsds(selectedEsdList(S.outEsd));
+  const recs=esds.map(e=>({e,o:DATA.outstanding[e]})).filter(x=>x.o);
+  const payKeys=recs.flatMap(x=>Object.keys(x.o.payment_months||{}));
+  const currentKey=DATA.as_on_date.slice(0,7);
+  fillSelect('outYear',yearOpts(payKeys.concat(currentKey)),S.outYear);
+  fillSelect('outMonth',monthOpts(payKeys.concat(currentKey),S.outYear),S.outMonth);
+  const y=S.outYear||currentKey.slice(0,4);
+  const m=S.outMonth||(S.outYear&&S.outYear!==currentKey.slice(0,4)?'12':currentKey.slice(5,7));
+  const asKey=y+'-'+m;
+  const isCurrent=(!S.outYear&&!S.outMonth)||asKey===currentKey;
+  const asOn=isCurrent?DATA.as_on_date:new Date(Date.UTC(Number(y),Number(m),0)).toISOString().slice(0,10);
+  $('#asOn').textContent=asOn;
+  const bucketsOf=(o,feed)=>{
+    if(isCurrent&&!feed) return o.buckets||{};
+    if(isCurrent&&feed){const r=(o.feeder_buckets||[]).find(x=>x.name===feed);
+      return r?{m3:{count:r.m3},m6:{count:r.m6},m12:{count:r.m12}}:{};}
+    const dist=feed?((o.feeder_payment_months||{})[feed]||{}):(o.payment_months||{});
+    return bucketsFrom(dist,asKey);
+  };
+  const multi=recs.length>1;
+  const outKpis=({e,o})=>{
+    const b=bucketsOf(o);
+    const totalOut=o.category_outstanding.reduce((s,r)=>s+num(r.amount),0);
+    const c=(label,value,sub,color)=>({label:cardLabel(multi,e,label),value,sub,color:color||'',group:multi?e:undefined});
+    return [
+      c('Total outstanding',money(totalOut),fmt(o.rows)+' consumers'),
+      c('No payment ≥ 3 months',fmt(num((b.m3||{}).count)),money(num((b.m3||{}).amount)),'amber'),
+      c('No payment ≥ 6 months',fmt(num((b.m6||{}).count)),money(num((b.m6||{}).amount)),'red'),
+      c('No payment > 12 months',fmt(num((b.m12||{}).count)),money(num((b.m12||{}).amount)),'purple')
+    ];
+  };
+  kpiCards('outKpis',recs.flatMap(outKpis));
+  const agg=(field,valueField)=>{
+    const m={}; recs.forEach(({e,o})=>o[field].forEach(r=>{const k=(recs.length>1?e+' · ':'')+r.name;
+      m[k]=(m[k]||0)+num(r[valueField]);}));
+    return Object.entries(m).map(([name,value])=>({name,value})).sort((a,b)=>b.value-a.value);
+  };
+  bars('outCatChart',agg('category_outstanding','amount'),{color:'linear-gradient(90deg,#1b8fd0,#0f9b8e)'});
+  bars('outFeedChart',agg('feeder_outstanding','amount'),{color:'linear-gradient(90deg,#1b8fd0,#0f9b8e)'});
+  bars('outCatTdcChart',agg('category_tdc_outstanding','amount'),{color:'linear-gradient(90deg,#7c5cff,#2aa8c8)'});
+  bars('outFeedTdcChart',agg('feeder_tdc_outstanding','amount'),{color:'linear-gradient(90deg,#7c5cff,#2aa8c8)'});
+  bars('outDefChart',agg('category_defective','count'),{color:'linear-gradient(90deg,#e5484d,#f5a524)'});
+  bars('outIdxChart',recs.flatMap(({e,o})=>o.feeder_indexed.map(r=>({name:(recs.length>1?e+' · ':'')+r.name,value:r.indexed_pct,display:pct(r.indexed_pct)})))
+    .sort((a,b)=>a.value-b.value),{dec:1,min:100,color:'linear-gradient(90deg,#1ea66b,#0f9b8e)'});
+
+  const prefixed=(field,cols)=>recs.flatMap(({e,o})=>o[field].map(r=>{
+    const out={esd:e,name:r.name}; cols.forEach(c=>out[c.key]=c.get?c.get(r):r[c.key]); return out;}));
+  const nameCol={key:'name',label:'Name',l:true};
+  table('outCatTable',[{key:'esd',label:'ESD',l:true},nameCol,{key:'amount',label:'Outstanding'},{key:'count',label:'Consumers'}],
+    prefixed('category_outstanding',[{key:'amount',get:r=>money(r.amount)},{key:'count'}]),'outCatTable');
+  table('outFeedTable',[{key:'esd',label:'ESD',l:true},nameCol,{key:'amount',get:r=>money(r.amount)},{key:'count'}],
+    prefixed('feeder_outstanding',[{key:'amount',get:r=>money(r.amount)},{key:'count'}]),'outFeedTable');
+  table('outCatTdcTable',[{key:'esd',label:'ESD',l:true},nameCol,{key:'amount'}],
+    prefixed('category_tdc_outstanding',[{key:'amount',get:r=>money(r.amount)}]),'outCatTdcTable');
+  table('outFeedTdcTable',[{key:'esd',label:'ESD',l:true},nameCol,{key:'amount'}],
+    prefixed('feeder_tdc_outstanding',[{key:'amount',get:r=>money(r.amount)}]),'outFeedTdcTable');
+  table('outDefTable',[{key:'esd',label:'ESD',l:true},nameCol,{key:'count',label:'Defective meters'}],
+    prefixed('category_defective',[{key:'count'}]),'outDefTable');
+  table('outIdxTable',[{key:'esd',label:'ESD',l:true},nameCol,{key:'total',label:'Consumers'},
+    {key:'indexed',label:'Indexed'},{key:'not_indexed',label:'Not indexed'},
+    {key:'indexed_pct',label:'Indexed %'},{key:'not_indexed_pct',label:'Not indexed %'}],
+    prefixed('feeder_indexed',[{key:'indexed_pct',get:r=>pct(r.indexed_pct)},{key:'not_indexed_pct',get:r=>pct(r.not_indexed_pct)}]),'outIdxTable');
+  table('outAgeTable',[{key:'esd',label:'ESD',l:true},nameCol,{key:'m3',label:'≥3 months'},
+    {key:'m6',label:'≥6 months'},{key:'m12',label:'>12 months'}],
+    recs.flatMap(({e,o})=>(o.feeder_buckets||[]).map(r=>{
+      const b=bucketsOf(o,r.name);
+      return {esd:e,name:r.name,m3:(b.m3||{}).count||0,m6:(b.m6||{}).count||0,m12:(b.m12||{}).count||0};
+    })),'outAgeTable');
+
+  const baseAgeRows=recs.flatMap(({e,o})=>(o.ageing_consumers||[]).map(c=>{
+    const months=elapsedMonths(c.paid,asOn);
+    return {esd:esdTitle(e),consumer:c.consumer,name:c.name,phone:c.phone||'—',category:c.category,feeder:c.feeder,
+      paid:c.paid,months,bucket:ageBucketLabel(months),status:c.status||'UNKNOWN',meter:c.meter||'UNKNOWN',
+      outstanding:num(c.outstanding)};
+  }));
+  const uniq = field => [...new Set(baseAgeRows.map(r=>r[field]))].sort((a,b)=>String(a).localeCompare(String(b)));
+  const allCats=uniq('category'), allFeeders=uniq('feeder');
+  const allConnections=uniq('status'), allMeters=uniq('meter');
+  const allEsds=[...new Set(recs.map(x=>esdTitle(x.e)))].sort((a,b)=>
+    ESD_ORDER.indexOf(a+' ESD')-ESD_ORDER.indexOf(b+' ESD')||String(a).localeCompare(String(b)));
+  const ageOptions=AGE_OPTIONS.map(o=>o.v);
+  const ageSel=selectedValues('outAgeMonths',ageOptions);
+  const catSel=selectedValues('outAgeCats',allCats);
+  const esdSel=selectedValues('outAgeEsds',allEsds);
+  const activeFeeders=allFeeders.filter(f=>!isDefaultOffFeeder(f));
+  if(S.outFeeders===null) S.outFeeders=activeFeeders.slice();
+  const feedSel=selectedValues('outFeeders',allFeeders);
+  const connSel=selectedValues('outConnections',allConnections);
+  const meterSel=selectedValues('outMeters',allMeters);
+  fillCheckDropdown('ddAgePanel',ageOptions,ageSel,ageText);
+  fillCheckDropdown('ddCatPanel',allCats,catSel,v=>v);
+  fillCheckDropdown('ddEsdPanel',allEsds,esdSel,v=>v);
+  fillCheckDropdown('ddFeederPanel',allFeeders,feedSel,v=>v);
+  fillCheckDropdown('ddConnPanel',allConnections,connSel,v=>v);
+  fillCheckDropdown('ddMeterPanel',allMeters,meterSel,v=>v);
+  ddButtonLabel('ddAgeBtn','Payment age',ageSel,ageOptions,ageText);
+  ddButtonLabel('ddCatBtn','Category',catSel,allCats,v=>v);
+  ddButtonLabel('ddEsdBtn','ESD',esdSel,allEsds,v=>v);
+  ddButtonLabel('ddFeederBtn','Feeder',feedSel,allFeeders,v=>v);
+  if(feedSel.length===activeFeeders.length && !feedSel.some(isDefaultOffFeeder))
+    $('#ddFeederBtn').textContent='Feeder · active';
+  ddButtonLabel('ddConnBtn','Connection',connSel,allConnections,v=>v);
+  ddButtonLabel('ddMeterBtn','Meter',meterSel,allMeters,v=>v);
+  $('#outAgeSort').value=S.outAgeSort;
+  $('#outAgeSearch').value=S.outAgeSearch;
+  $('#outAgeMinAmount').value=S.outAgeMinAmount;
+
+  const q=(S.outAgeSearch||'').trim().toLowerCase();
+  const amountText=String(S.outAgeMinAmount||'').replace(/[^0-9.]/g,'');
+  const minAmount=amountText==='' ? null : Math.max(0,Number(amountText));
+  const amountFilter=minAmount!=null && !Number.isNaN(minAmount) ? minAmount : null;
+  const ageRows=baseAgeRows.filter(r=>{
+    if(!ageSel.some(v=>ageOptionMatch(r.months,v))) return false;
+    if(!catSel.includes(r.category) || !esdSel.includes(r.esd)) return false;
+    if(!feedSel.includes(r.feeder) || !connSel.includes(r.status) || !meterSel.includes(r.meter)) return false;
+    if(amountFilter!=null && r.outstanding<amountFilter) return false;
+    return !q || [r.consumer,r.name,r.phone,r.category,r.feeder,r.bucket,r.status,r.meter].some(v=>String(v||'').toLowerCase().includes(q));
+  });
+  const sorters={
+    months:(a,b)=>b.months-a.months||b.outstanding-a.outstanding,
+    category:(a,b)=>String(a.category).localeCompare(String(b.category))||b.months-a.months,
+    esd:(a,b)=>String(a.esd).localeCompare(String(b.esd))||b.months-a.months,
+    outstanding:(a,b)=>b.outstanding-a.outstanding,
+    consumer:(a,b)=>String(a.consumer).localeCompare(String(b.consumer))
+  };
+  ageRows.sort(sorters[S.outAgeSort]||sorters.months);
+  $('#outConsumerHint').textContent = ageRows.length+' consumer(s) · '+money(ageRows.reduce((s,r)=>s+r.outstanding,0))+
+    ' outstanding · as on '+asOn+(amountFilter!=null?' · outstanding ≥ '+money(amountFilter):'');
+  const ageCols=[
+    {key:'esd',label:'ESD',l:true},{key:'consumer',label:'Consumer No',l:true},
+    {key:'name',label:'Consumer Name',l:true},{key:'phone',label:'Phone No',l:true},
+    {key:'category',label:'Category',l:true},
+    {key:'feeder',label:'Feeder',l:true},{key:'paid',label:'Last payment',l:true},
+    {key:'months',label:'No-payment months'},{key:'bucket',label:'Payment Age',l:true},
+    {key:'status',label:'Connection',l:true},{key:'meter',label:'Meter',l:true},
+    {key:'outstanding',label:'Outstanding'}
+  ];
+  table('outConsumerAgeTable',ageCols,
+    ageRows.map(r=>({...r,outstanding:money(r.outstanding),months:fmt(r.months)})),
+    'outConsumerAgeTable',ageRows);
+}
+
+const rendered={};
+function renderTab(tab){
+  if(!DATA) return;
+  if(tab==='daily') renderDaily();
+  else if(tab==='revenue') renderRevenue();
+  else if(tab==='billing') renderBilling();
+  else if(tab==='outstanding') renderOutstanding();
+  rendered[tab]=true;
+}
+function invalidate(){ Object.keys(rendered).forEach(k=>delete rendered[k]); }
+function renderAll(){ renderTab(S.tab); }
+function setTab(tab){
+  S.tab=tab;
+  $$('#tabBar button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+  $$('.panel').forEach(p=>p.classList.toggle('active',p.id==='panel-'+tab));
+  if(location.hash.slice(1)!==tab) history.replaceState(null,'','#'+tab);
+  if(DATA && !rendered[tab]) renderTab(tab);
+}
+function bind(){
+  $$('#tabBar button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+  [['revEsd','revEsd'],['revYear','revYear'],['revMonth','revMonth'],
+   ['billEsd','billEsd'],['billYear','billYear'],['billMonth','billMonth'],
+   ['outEsd','outEsd'],['outYear','outYear'],['outMonth','outMonth']].forEach(([id,key])=>{
+    $('#'+id).addEventListener('change',e=>{
+      S[key]=e.target.value;
+      if(key.endsWith('Year')){ const prefix=key.slice(0,-4); S[prefix+'Month']=''; }
+      if(key.startsWith('rev')) S.periodTouched.rev=true;
+      else if(key.startsWith('bill')) S.periodTouched.bill=true;
+      else if(key==='outYear'||key==='outMonth') S.periodTouched.out=true;
+      renderAll();
+    });
+  });
+  $('#outAgeSort').addEventListener('change',e=>{S.outAgeSort=e.target.value;renderOutstanding();});
+  $('#outAgeSearch').addEventListener('input',e=>{S.outAgeSearch=e.target.value;renderOutstanding();});
+  $('#outAgeMinAmount').addEventListener('input',e=>{S.outAgeMinAmount=e.target.value;renderOutstanding();});
+  $('#billIssueSearch').addEventListener('input',e=>{S.billIssueSearch=e.target.value;renderBilling();});
+  $$('[data-dd-toggle]').forEach(b=>b.onclick=e=>{
+    e.stopPropagation();
+    const box=b.closest('.dropdown');
+    const wasOpen=box.classList.contains('open');
+    $$('.dropdown').forEach(d=>d.classList.remove('open'));
+    if(!wasOpen) box.classList.add('open');
+  });
+  const ddStateKey = dd => ({age:'outAgeMonths',category:'outAgeCats',esd:'outAgeEsds',
+    feeder:'outFeeders',connection:'outConnections',meter:'outMeters',billissue:'billIssueSel',
+    billesd:'billIssueEsds',billcategory:'billIssueCats',billstatus:'billIssueStatuses',
+    billmeter:'billIssueMeters',revquarter:'revQuarters',dailydate:'dailyDates',nlecdate:'nlecDates'}[dd]);
+  const renderForDropdown = dd => {
+    if(dd==='dailydate'||dd==='nlecdate') return renderDaily();
+    if(['billissue','billesd','billcategory','billstatus','billmeter'].includes(dd)) return renderBilling();
+    if(dd==='revquarter') return renderRevenue();
+    return renderOutstanding();
+  };
+  $$('.dd-panel').forEach(p=>{
+    p.onclick=e=>e.stopPropagation();
+    p.addEventListener('change',e=>{
+      if(!e.target.matches('input[type=checkbox]')) return;
+      const key=ddStateKey(p.dataset.dd);
+      if(!key) return;
+      const val=e.target.value;
+      const vals=S[key]||[];
+      S[key]=e.target.checked ? vals.concat(vals.includes(val)?[]:[val]) : vals.filter(x=>x!==val);
+      renderForDropdown(p.dataset.dd);
+    });
+    p.addEventListener('click',e=>{
+      const b=e.target.closest('button[data-dd-all],button[data-dd-none]');
+      if(!b) return;
+      const key=ddStateKey(p.dataset.dd);
+      if(!key) return;
+      const vals=$$('#'+p.id+' input[type=checkbox]').map(x=>x.value);
+      S[key]=b.hasAttribute('data-dd-all') ? vals : [];
+      renderForDropdown(p.dataset.dd);
+    });
+  });
+  document.addEventListener('click',()=>$$('.dropdown').forEach(d=>d.classList.remove('open')));
+  document.addEventListener('click',e=>{
+    const b=e.target.closest('[data-show-more]'); if(!b) return;
+    const t=TABLES[b.dataset.showMore]; if(!t) return;
+    t.limit=(t.limit||ROW_PAGE)+ROW_PAGE; drawTable(b.dataset.showMore);
+  });
+  $$('[data-export]').forEach(b=>b.onclick=()=>exportTable(b.dataset.export));
+  $('#viewToggleBtn').onclick=()=>{ mobileView=!mobileView; applyView(); };
+  $('#dailyCurrentBtn').onclick=()=>{
+    if(!DATA) return;
+    S.dailyDates=null; S.nlecDates=null; renderDaily();
+  };
+  $('#refreshBtn').onclick=async()=>{
+    const b=$('#refreshBtn'); b.disabled=true; b.textContent='↻ Refreshing…';
+    try{ await fetch('/api/refresh'); await load(); }
+    finally{ b.disabled=false; b.textContent='↻ Refresh'; }
+  };
+  $('#adminBtn').onclick=()=>{
+    if(S.admin){
+      S.admin=false;
+      try { sessionStorage.removeItem('edAdmin'); } catch (e) {}
+      applyAdmin();
+    } else openAdmin();
+  };
+  $('#adminLogin').onclick=loginAdmin;
+  $('#adminCancel').onclick=closeAdmin;
+  $('#adminPassword').addEventListener('keydown',e=>{
+    if(e.key==='Enter') loginAdmin();
+    if(e.key==='Escape') closeAdmin();
+  });
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape' && $('#adminModal').classList.contains('open')) closeAdmin();
+  });
+}
+function applyCurrentPeriodDefaults(){
+  if(!DATA) return;
+  const current=DATA.as_on_date.slice(0,7);
+  const latest=keys=>keys.length?keys.slice().sort().pop():current;
+  const apply=(prefix,key)=>{
+    if(S.periodTouched[prefix]) return;
+    S[prefix+'Year']=key.slice(0,4);
+    S[prefix+'Month']=key.slice(5,7);
+  };
+  apply('rev',latest(DATA.months||[]));
+  apply('bill',latest(DATA.billing_months||[]));
+  apply('out',current);
+}
+async function load(){
+  const r=await fetch('/api/data');
+  DATA=await r.json();
+  invalidate();
+  applyCurrentPeriodDefaults();
+  $('#syncTime').textContent=new Date(DATA.generated_at).toLocaleString('en-IN');
+  $('#statusText').textContent='LIVE'; $('#statusDot').classList.remove('warn');
+  renderAll();
+  if(S.admin) renderSources();
+}
+bind();
+applyAdmin();
+applyView();
+setTab(['daily','revenue','billing','outstanding'].includes(location.hash.slice(1))?location.hash.slice(1):'daily');
+load().catch(e=>{
+  $('#syncTime').textContent='Data unavailable'; $('#statusText').textContent='OFFLINE';
+  $('#statusDot').classList.add('warn'); console.error(e);
+});
+setInterval(async()=>{ try{const d=await (await fetch('/api/data')).json();
+  if(DATA&&d.generated_at!==DATA.generated_at){DATA=d;invalidate();applyCurrentPeriodDefaults();renderAll();$('#syncTime').textContent=new Date(d.generated_at).toLocaleString('en-IN');} }catch(e){} },60000);
+</script>
+</body>
+</html>

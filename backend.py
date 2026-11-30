@@ -1,0 +1,1028 @@
+"""Tabbed ESD dashboard (Daily / Revenue / Billing / Outstanding).
+
+A separate version of seeth_dashboard. Reads the user-supplied public Google
+Drive folders and Google Sheet, caches source files, and serves a
+self-contained tabbed dashboard.
+
+Run:  python server.py    (or double-click run_dashboard.bat)
+"""
+
+from __future__ import annotations
+
+import csv
+import gzip
+import io
+import json
+import os
+import re
+import shutil
+import sys
+import tempfile
+import threading
+import time
+import urllib.parse
+import urllib.request
+import warnings
+from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, datetime, timezone
+
+
+warnings.filterwarnings("ignore", message="Workbook contains no default style")
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+CACHE = os.path.join(BASE, "cache")
+FILES_DIR = os.path.join(CACHE, "files")
+os.makedirs(FILES_DIR, exist_ok=True)
+META_PATH = os.path.join(CACHE, "meta.json")
+DATA_PATH = os.path.join(CACHE, "dashboard_data.json")
+
+# ---- Sources supplied by the user -----------------------------------------
+F_PERF = "1wk8VTDrcVDZKiPAfOct3kBu64ItRpvdp"            # APDCL PERFORMANCE REPORT
+F_BILL_ROOT = "1eB6NCEKIaJPv-9PBScEBQM6-X-3NpG8b"       # BILLING REPORT (ESD sub-folders)
+F_OUTSTANDING = "1zpjDIb2qhqR0QhBBW8PP9UZi1q9QKLfZ"     # billingPaymentStatus
+F_DAILY = "1O-H-LG6fWvk3sNefKinNANltlZ-C5-Kk"           # Daily sub-division performance (year/month/day CSVs)
+SHEET_ID = "1uYz9cpL0FH53cf13259DsRxfMMtrEZQY"          # NLEC REV DATA
+SHEET_TABS = [
+    ("BE", "be", "be"),
+    ("CE", "ce", "ce"),
+    ("AT&C Loss", "atn", "atn"),
+]
+SHEET_GID = "1244298181"  # AT&C Loss tab in the user's link
+
+ESDS = ("CHILAPATHAR", "JONAI")
+ESD_SHEET_NAMES = {"CHILAPATHAR": "Chilapathar ESD", "JONAI": "Jonai ESD"}
+AUTO_REFRESH_SECONDS = 15 * 60
+PARSE_CACHE_VERSION = 1
+UA = {"User-Agent": "Mozilla/5.0 (compatible; ESD-Tabbed-Dashboard/1.0)"}
+
+MONTHS = {
+    "january": 1, "jan": 1, "february": 2, "febuary": 2, "feb": 2,
+    "march": 3, "mar": 3, "april": 4, "apr": 4, "may": 5,
+    "june": 6, "jun": 6, "july": 7, "jul": 7, "august": 8, "aug": 8,
+    "september": 9, "sept": 9, "sep": 9, "october": 10, "oct": 10,
+    "november": 11, "nov": 11, "december": 12, "dec": 12,
+}
+MONTH_NAMES = {
+    1: "January", 2: "February", 3: "March", 4: "April", 5: "May", 6: "June",
+    7: "July", 8: "August", 9: "September", 10: "October", 11: "November", 12: "December",
+}
+
+build_lock = threading.Lock()
+TOKEN_CACHE = {}
+STATE = {"data": None, "built_at": None, "building": False, "last_error": None}
+try:
+    with open(DATA_PATH, encoding="utf-8") as _f:
+        STATE["data"] = json.load(_f)
+        STATE["built_at"] = STATE["data"].get("generated_at")
+except (OSError, ValueError):
+    pass
+
+
+# ---- Generic helpers ------------------------------------------------------
+def urlopen(url, headers=None, method="GET", timeout=30):
+    """Open a URL with a small retry budget so a refresh cannot hang for long."""
+    req = urllib.request.Request(url, headers=headers or UA, method=method)
+    last_error = None
+    for attempt in range(2):
+        try:
+            return urllib.request.urlopen(req, timeout=timeout)
+        except Exception as exc:
+            last_error = exc
+            if attempt == 0:
+                time.sleep(0.4)
+    raise last_error
+
+
+def num(value):
+    if value is None:
+        return 0.0
+    if isinstance(value, (int, float)):
+        return float(value)
+    s = str(value).strip().replace(",", "").replace("\u00a0", " ").strip()
+    if not s or s in ("-", "N/A", "NA"):
+        return 0.0
+    m = re.search(r"-?\d+(?:\.\d+)?", s.replace("%", ""))
+    return float(m.group()) if m else 0.0
+
+
+def optional_num(value):
+    """Like num(), but blanks / #ERROR! remain None instead of 0."""
+    s = clean(value)
+    if not s or "#error" in s.lower() or s in ("-", "N/A", "NA"):
+        return None
+    m = re.search(r"-?\d+(?:\.\d+)?", s.replace(",", ""))
+    return float(m.group()) if m else None
+
+
+def clean(value):
+    if value is None:
+        return ""
+    return str(value).replace("\r", " ").replace("\n", " ").strip()
+
+
+def month_year(text):
+    m = re.search(r"([A-Za-z]+)[_\s-]+(\d{4})", clean(text))
+    if not m:
+        return None
+    month = MONTHS.get(m.group(1).lower())
+    return (int(m.group(2)), month) if month else None
+
+
+def key_of(year, month):
+    return f"{year:04d}-{month:02d}"
+
+
+def parse_date(value):
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    s = clean(value)[:10]
+    for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y", "%Y/%m/%d"):
+        try:
+            return datetime.strptime(s, fmt).date()
+        except ValueError:
+            pass
+    return None
+
+
+def months_elapsed(d, today):
+    if not d:
+        return None
+    n = (today.year - d.year) * 12 + (today.month - d.month)
+    if today.day < d.day:
+        n -= 1
+    return max(n, 0)
+
+
+def load_meta():
+    try:
+        with open(META_PATH, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def save_meta(meta):
+    with open(META_PATH, "w", encoding="utf-8") as f:
+        json.dump(meta, f)
+
+
+# ---- Drive discovery / cache ----------------------------------------------
+def list_folder(folder_id):
+    html = urlopen(
+        f"https://drive.google.com/embeddedfolderview?id={folder_id}", timeout=15
+    ).read().decode("utf-8", "replace")
+    entries = []
+    for m in re.finditer(
+        r'id="entry-([A-Za-z0-9_-]+)"[\s\S]{0,2000}?flip-entry-title">([^<]+)</div>', html
+    ):
+        entries.append({"id": m.group(1), "name": clean(m.group(2))})
+    return entries
+
+
+def list_folders(folder_ids, max_workers=12):
+    """List several Drive folders in parallel."""
+    ids = list(folder_ids)
+    if not ids:
+        return []
+    with ThreadPoolExecutor(max_workers=min(max_workers, len(ids))) as pool:
+        return list(pool.map(list_folder, ids))
+
+
+def esd_from_text(text):
+    lower = clean(text).lower()
+    if "chilapathar" in lower:
+        return "CHILAPATHAR"
+    if "jonai" in lower:
+        return "JONAI"
+    return None
+
+
+def discover():
+    """Return {perf, billing, outstanding} lists of (id, name, esd)."""
+    found = {"perf": [], "billing": [], "outstanding": []}
+
+    perf_entries, root_entries, out_entries = list_folders(
+        (F_PERF, F_BILL_ROOT, F_OUTSTANDING), max_workers=3
+    )
+    for e in perf_entries:
+        if e["name"].lower().endswith(".csv") and "performance_report" in e["name"].lower():
+            found["perf"].append((e["id"], e["name"], None))
+
+    # Billing reports live inside ESD sub-folders; also accept files at root.
+    billing_folders = [e for e in root_entries if not re.search(r"\.[A-Za-z0-9]{2,5}$", e["name"])]
+    sources = [(e["id"], e["name"], esd_from_text(e["name"])) for e in root_entries
+               if re.search(r"\.(xls|xlsx)$", e["name"], re.I)]
+    for folder, entries in zip(billing_folders, list_folders(f["id"] for f in billing_folders)):
+        for e in entries:
+            if re.search(r"\.(xls|xlsx)$", e["name"], re.I):
+                sources.append((e["id"], e["name"], esd_from_text(folder["name"]) or esd_from_text(e["name"])))
+    for file_id, name, esd in sources:
+        if esd:
+            found["billing"].append((file_id, name, esd))
+
+    for e in out_entries:
+        if e["name"].lower().endswith((".xls", ".xlsx")) and "billingpaymentstatus" in e["name"].lower():
+            esd = esd_from_text(e["name"])
+            if esd:
+                found["outstanding"].append((e["id"], e["name"], esd))
+    return found
+
+
+# ---- Daily sub-division report (new source) --------------------------------
+def norm_name(value):
+    """Normalise a sub-division / column name for fuzzy header matching."""
+    return re.sub(r"[^a-z0-9]+", "", clean(value).lower())
+
+
+DAILY_ESD_KEYS = {
+    "chilapathar": "Chilapathar ESD",
+    "jonai": "Jonai ESD",
+    "nlakhimpur": "North Lakhimpur ESD",
+    "bihpuria": "Bihpuria ESD",
+    "nowboicha": "Nowboibha ESD",
+    "nowboibha": "Nowboibha ESD",
+    "dhemaji": "Dhemaji ESD",
+    "dhakuakhana": "Dhakhuakhana ESD",
+    "ghilamara": "Ghilamara ESD",
+}
+DAILY_NLEC_ORDER = [
+    "North Lakhimpur ESD", "Bihpuria ESD", "Nowboibha ESD", "Dhemaji ESD",
+    "Ghilamara ESD", "Dhakhuakhana ESD", "Chilapathar ESD", "Jonai ESD",
+]
+
+
+def daily_sources():
+    """Discover dated CSVs in the year / month / day folder tree.
+
+    A date can have more than one CSV (sub-division details and a separate
+    UNITS BILLED file), so files are grouped by date.
+    """
+    grouped = {}
+    year_entries = [e for e in list_folder(F_DAILY)
+                    if not re.search(r"\.[A-Za-z0-9]{2,5}$", e["name"])]
+
+    months = []
+    for year_entry, month_entries in zip(
+        year_entries, list_folders((e["id"] for e in year_entries))
+    ):
+        ym = re.search(r"(20\d{2})", year_entry["name"])
+        fallback_year = int(ym.group(1)) if ym else None
+        for month_entry in month_entries:
+            if re.search(r"\.[A-Za-z0-9]{2,5}$", month_entry["name"]):
+                continue
+            month = next((MONTHS[w] for w in clean(month_entry["name"]).lower().split()
+                          if w in MONTHS), None)
+            ym = re.search(r"(20\d{2})", month_entry["name"])
+            year = int(ym.group(1)) if ym else fallback_year
+            if month and year:
+                months.append((year, month, month_entry["id"]))
+
+    for (year, month, folder_id), entries in zip(
+        months, list_folders(m[2] for m in months)
+    ):
+        for entry in entries:
+            m = re.match(r"^(\d{1,2})\.csv$", entry["name"], re.I)
+            if not m:
+                continue
+            day = int(m.group(1))
+            key = f"{year:04d}-{month:02d}-{day:02d}"
+            rec = grouped.setdefault(key, {"date": key, "year": year,
+                                           "month": month, "day": day, "files": []})
+            rec["files"].append({"id": entry["id"], "name": entry["name"]})
+    return [grouped[k] for k in sorted(grouped)]
+
+
+def parse_daily(local, source):
+    """Parse one daily CSV into the requested ESD-level metrics."""
+    with open(local, "rb") as f:
+        rows = list(csv.reader(io.StringIO(f.read().decode("utf-8-sig", "replace"))))
+    if not rows:
+        return None
+    col = {norm_name(h): i for i, h in enumerate(rows[0])}
+    recs = {}
+
+    def g(row, field):
+        i = col.get(norm_name(field))
+        return row[i] if i is not None and i < len(row) else ""
+
+    for row in rows[1:]:
+        name = clean(g(row, "Sub Division Name"))
+        esd = DAILY_ESD_KEYS.get(norm_name(name))
+        if not esd:
+            continue
+        billed = num(g(row, "Total Billed"))
+        paid = num(g(row, "Paid Consumer Count (Consolidated)"))
+        recs[esd] = {
+            "esd": esd,
+            "name": name,
+            "total_consumer": num(g(row, "Total Consumer")),
+            "billable_consumer": num(g(row, "Total Billable Consumer")),
+            "total_billed": billed,
+            "units_billed_mu": optional_num(g(row, "UNITS BILLED (MU)")),
+            "billing_pct": num(g(row, "Billing %")),
+            "arrear_demand": num(g(row, "Arread Demand")),
+            "current_demand": num(g(row, "Currend Demand")),
+            "arrear_collection": num(g(row, "Arrear Collection (Consolidated)")),
+            "total_collection": num(g(row, "Total Collection")),
+            "paid_count": paid,
+            "paid_pct": round(paid / billed * 100, 2) if billed else None,
+            "collection_pct": num(g(row, "Collection %")),
+        }
+    if not recs:
+        return None
+    return {
+        "date": source["date"],
+        "label": f"{source['day']} {MONTH_NAMES[source['month']]} {source['year']}",
+        "file": source.get("name", ""),
+        "ed": {esd: recs[esd] for esd in ("Chilapathar ESD", "Jonai ESD") if esd in recs},
+        "nlec": [recs[esd] for esd in DAILY_NLEC_ORDER if esd in recs],
+    }
+
+
+def parse_daily_units(local):
+    """Parse a separate UNITS BILLED CSV into {ESD: value}."""
+    with open(local, "rb") as f:
+        rows = list(csv.reader(io.StringIO(f.read().decode("utf-8-sig", "replace"))))
+    if not rows:
+        return {}
+    col = {norm_name(h): i for i, h in enumerate(rows[0])}
+    unit_col = next((i for h, i in col.items() if "unitsbilled" in h), None)
+    if unit_col is None:
+        return {}
+    out = {}
+    for row in rows[1:]:
+        for h, i in col.items():
+            esd = DAILY_ESD_KEYS.get(h)
+            if not esd or i == unit_col or i >= len(row):
+                continue
+            value = optional_num(row[i])
+            if value is not None:
+                out[esd] = value
+    return out
+
+
+def build_daily_entry(entry, meta, force, sources):
+    """Load every CSV for one date and return the merged daily snapshot."""
+    detail = None
+    units = {}
+    for f in entry["files"]:
+        local = acquire(f["id"], f["name"], "daily", meta, force)
+        candidate = parse_daily(local, entry)
+        if candidate and not detail:
+            detail = candidate
+            sources.append({"kind": f"Daily sub-division report · {candidate['label']}",
+                            "name": f["name"], "id": f["id"]})
+        units.update(parse_daily_units(local))
+    if not detail:
+        # A details CSV may be replaced by a UNITS BILLED CSV in Drive; keep
+        # using the previously cached details snapshot for the same day.
+        for file_id, info in meta.items():
+            if info.get("kind") not in ("daily", "daily-detail"):
+                continue
+            m = re.match(r"^(\d{1,2})\.csv$", info.get("name", ""), re.I)
+            if not m or int(m.group(1)) != entry["day"]:
+                continue
+            local = os.path.join(FILES_DIR, f"{file_id}.bin")
+            if not os.path.exists(local):
+                continue
+            candidate = parse_daily(local, entry)
+            if candidate:
+                detail = candidate
+                sources.append({"kind": f"Daily sub-division report · {candidate['label']} (cached)",
+                                "name": info["name"], "id": file_id})
+                break
+    if detail and units:
+        for rec in list(detail["ed"].values()) + detail["nlec"]:
+            if rec["esd"] in units:
+                rec["units_billed_mu"] = units[rec["esd"]]
+        sources.append({"kind": f"Daily units billed · {detail['label']}",
+                        "name": "UNITS BILLED", "id": "daily-units"})
+    return detail
+
+
+def head_token(file_id, url=None):
+    """One quick HEAD probe; failures fall back to the cached token."""
+    url = url or f"https://drive.usercontent.google.com/download?id={file_id}&export=download&confirm=t"
+    try:
+        req = urllib.request.Request(url, headers=UA, method="HEAD")
+        with urllib.request.urlopen(req, timeout=5) as h:
+            return f"{h.headers.get('Content-Length')}|{h.headers.get('Last-Modified') or h.headers.get('ETag')}"
+    except Exception:
+        return None
+
+
+def prefetch_tokens(entries, meta, force=False, quick=False, always_check=None):
+    """Prepare download tokens.
+
+    quick=True probes every discovered file with a cheap HEAD request. Files
+    whose token is unchanged are not downloaded again. The build_data caller
+    supplies all source IDs in always_check so same-day edits to daily CSVs
+    are detected too.
+    """
+    TOKEN_CACHE.clear()
+    ids = {item[0] for item in entries}
+    always_check = set(always_check or ())
+
+    def check(fid):
+        cached = meta.get(fid, {}).get("token")
+        if force:
+            TOKEN_CACHE[fid] = None
+        elif quick and cached and fid not in always_check:
+            TOKEN_CACHE[fid] = cached
+        else:
+            token = head_token(fid)
+            # If the HEAD probe fails, trust the cached token rather than
+            # re-downloading a file that is probably unchanged.
+            TOKEN_CACHE[fid] = token if token is not None else cached
+
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        list(pool.map(check, ids))
+
+
+def acquire(file_id, name, kind, meta, force=False):
+    local = os.path.join(FILES_DIR, f"{file_id}.bin")
+    url = f"https://drive.usercontent.google.com/download?id={file_id}&export=download&confirm=t"
+    token = TOKEN_CACHE.get(file_id, "__unknown__")
+    cached = meta.get(file_id, {})
+    if not force and token not in (None, "__unknown__") and token == cached.get("token") and os.path.exists(local):
+        return local
+    last_error = None
+    for attempt in range(2):
+        try:
+            with urlopen(url, timeout=60) as r:
+                data = r.read()
+                token = f"{r.headers.get('Content-Length')}|{r.headers.get('Last-Modified')}"
+            if len(data) < 10 or b"<title>Google Drive" in data[:4000]:
+                raise RuntimeError("unexpected Drive response")
+            tmp = local + ".part"
+            with open(tmp, "wb") as f:
+                f.write(data)
+            os.replace(tmp, local)
+            meta[file_id] = {
+                "token": token, "name": name, "kind": kind,
+                "size": len(data), "fetched": datetime.now(timezone.utc).isoformat(),
+            }
+            return local
+        except Exception as exc:
+            last_error = exc
+            time.sleep(1 + attempt)
+    raise RuntimeError(f"download failed for {name}: {last_error}")
+
+
+def sheet_url(tab):
+    return (f"https://docs.google.com/spreadsheets/d/{SHEET_ID}/gviz/tq"
+            f"?tqx=out:csv&sheet={urllib.parse.quote(tab)}")
+
+
+def acquire_sheet(tab, key, meta, force=False):
+    """Cache each tab of the linked Google Sheet as CSV."""
+    local = os.path.join(FILES_DIR, f"{key}.csv")
+    url = sheet_url(tab)
+    token = None if force else head_token(None, url)
+    cached = meta.get(key, {})
+    if token and token == cached.get("token") and os.path.exists(local):
+        return local
+    with urlopen(url, timeout=30) as r:
+        data = r.read()
+    token = f"{len(data)}|{r.headers.get('ETag')}"
+    tmp = local + ".part"
+    with open(tmp, "wb") as f:
+        f.write(data)
+    os.replace(tmp, local)
+    meta[key] = {"token": token, "name": f"Sheet tab: {tab}", "kind": "sheet",
+                 "size": len(data), "fetched": datetime.now(timezone.utc).isoformat()}
+    return local
+
+
+def workbook_rows(local, max_col, hard_limit=40000):
+    """Read .xls-named XLSX workbooks (openpyxl keys off the extension)."""
+    from openpyxl import load_workbook
+
+    tmp = os.path.join(tempfile.gettempdir(), f"tabs_{os.path.basename(local)}.xlsx")
+    shutil.copyfile(local, tmp)
+    wb = load_workbook(tmp, read_only=True, data_only=True)
+    sh = wb[wb.sheetnames[0]]
+    out, blanks = [], 0
+    for i, row in enumerate(sh.iter_rows(min_row=1, max_row=hard_limit, max_col=max_col,
+                                         values_only=True)):
+        vals = ["" if v is None else v for v in row]
+        if i and not any(str(v).strip() for v in vals):
+            blanks += 1
+            if blanks >= 4:
+                break
+        else:
+            blanks = 0
+        out.append(vals)
+    wb.close()
+    try:
+        os.remove(tmp)
+    except OSError:
+        pass
+    return out
+
+
+# ---- Parsers --------------------------------------------------------------
+def parse_perf(local, name):
+    with open(local, "rb") as f:
+        rows = list(csv.reader(io.StringIO(f.read().decode("utf-8-sig", "replace"))))
+    if not rows:
+        return {}
+    col = {clean(h).lower(): i for i, h in enumerate(rows[0])}
+
+    def get(row, field):
+        i = col.get(field.lower())
+        return row[i] if i is not None and i < len(row) else ""
+
+    my = month_year(name)
+    if not my:
+        return {}
+    year, month = my
+    fields = {
+        "total_consumers": "Total Consumers", "billable_consumers": "Billable Consumers",
+        "consumer_billed": "Consumer Billed", "arrear_demand": "Arrear Demand",
+        "arrear_collection": "Arrear Collection", "current_demand": "Current Demand",
+        "total_collection": "Total Collection",
+    }
+    out = {}
+    for r in rows[1:]:
+        division = clean(get(r, "Division")).lower()
+        sub = clean(get(r, "Sub Division")).lower()
+        if division != "chilapathar" or sub not in ESDS_LOWER:
+            continue
+        rec = {k: num(get(r, v)) for k, v in fields.items()}
+        rec["billing_pct"] = round(rec["consumer_billed"] / rec["billable_consumers"] * 100, 2) \
+            if rec["billable_consumers"] else 0.0
+        out[f"{sub.upper()}|{key_of(year, month)}"] = rec
+    return out
+
+
+ESDS_LOWER = tuple(e.lower() for e in ESDS)
+
+
+def parse_sheet_tab(local, field):
+    """Parse one BE / CE / AT&C sheet tab into {esd_name: {YYYY-MM: value}}."""
+    with open(local, encoding="utf-8-sig") as f:
+        rows = list(csv.reader(f))
+    out = {}
+    year = None
+    in_section = False
+    mcols = {1: 4, 2: 5, 3: 6, 4: 8, 5: 9, 6: 10,
+             7: 12, 8: 13, 9: 14, 10: 16, 11: 17, 12: 18}
+    for row in rows:
+        joined = " ".join(row)
+        header = re.search(r"(BE|CE|AT&C\s*Loss)\s*%?\s*for the year\s*(\d{4})", joined, re.I)
+        if header:
+            year = int(header.group(2))
+            in_section = True
+            continue
+        if not in_section or len(row) < 4:
+            continue
+        if clean(row[3]).lower() == "name of esd" and not any(clean(v) for v in row[4:]):
+            # The linked sheet has a second (current year) table with no year header.
+            if year is not None:
+                year += 1
+            continue
+        name = clean(row[3])
+        if not name or "esd" not in name.lower():
+            continue
+        for month, idx in mcols.items():
+            value = optional_num(row[idx]) if idx < len(row) else None
+            if value is not None and year:
+                out.setdefault(name, {})[key_of(year, month)] = round(value, 2)
+    return out
+
+
+def merge_sheet(tabs):
+    """Combine BE / CE / AT&C values and verify AT&C against the formula."""
+    merged = defaultdict(lambda: defaultdict(dict))
+    for field, values in tabs.items():
+        for esd, periods in values.items():
+            for key, value in periods.items():
+                merged[esd][key][field] = value
+    for esd, periods in merged.items():
+        for key, rec in periods.items():
+            be, ce = rec.get("be"), rec.get("ce")
+            if be is not None and ce is not None:
+                rec["calculated_atn"] = round(100.0 - be * ce / 100.0, 2)
+                source = rec.get("atn")
+                if source is not None and abs(source - rec["calculated_atn"]) <= 2.0:
+                    rec["atn"] = round(source, 2)
+                    rec["basis"] = "Sheet"
+                else:
+                    rec["atn"] = rec["calculated_atn"]
+                    rec["basis"] = "Calculated"
+            else:
+                rec["basis"] = "Sheet"
+    return {esd: dict(periods) for esd, periods in merged.items()}
+
+
+def parse_billing_report(local, name, esd):
+    """Category-level billing quality counts + eSuvidha billing share."""
+    rows = workbook_rows(local, 55)
+    if not rows:
+        return None
+    col = {clean(h): i for i, h in enumerate(rows[0]) if clean(h)}
+    my = month_year(name)
+    key = key_of(*my) if my else re.sub(r"[^A-Za-z0-9]+", "_", name).strip("_")
+
+    def g(row, field):
+        i = col.get(field)
+        return row[i] if i is not None and i < len(row) else ""
+
+    cats = defaultdict(lambda: {
+        "name": "", "total": 0, "zero_units": 0, "less_than_10": 0,
+        "defective": 0, "estimated": 0, "defective_estimated": 0,
+    })
+    total = esuvidha = defective_zero = defective_lt10 = 0
+    consumers = []
+    for row in rows[1:]:
+        if not (clean(g(row, "Consumer No")) or clean(g(row, "Consumer Name"))):
+            continue
+        total += 1
+        cat = clean(g(row, "Category Code Name")) or "UNKNOWN"
+        rec = cats[cat]
+        rec["name"] = cat
+        rec["total"] += 1
+        units = num(g(row, "UNIB"))
+        if units == 0:
+            rec["zero_units"] += 1
+        if units < 10:
+            rec["less_than_10"] += 1
+        defective = "DEFECTIVE" in clean(g(row, "Metering Status")).upper()
+        estimated = "ESTIMATED" in clean(g(row, "Billing Status")).upper()
+        if defective:
+            rec["defective"] += 1
+        if estimated:
+            rec["estimated"] += 1
+        if defective and estimated:
+            rec["defective_estimated"] += 1
+        if defective and units == 0:
+            defective_zero += 1
+        if defective and units < 10:
+            defective_lt10 += 1
+        if "esuvidha" in clean(g(row, "Updated By")).lower():
+            esuvidha += 1
+        if units < 10:
+            consumers.append({
+                "esd": esd, "month": key,
+                "consumer": clean(g(row, "Consumer No")),
+                "name": clean(g(row, "Consumer Name")),
+                "category": cat,
+                "bill_date": clean(g(row, "Bill Date"))[:10],
+                "status": clean(g(row, "Billing Status")),
+                "meter": clean(g(row, "Metering Status")),
+                "units": units,
+                "defective": defective,
+            })
+
+    category_rows = sorted(cats.values(), key=lambda r: r["total"], reverse=True)
+    totals = {field: sum(r[field] for r in category_rows) for field in
+              ("total", "zero_units", "less_than_10", "defective", "estimated", "defective_estimated")}
+    totals["defective_zero_units"] = defective_zero
+    totals["defective_less_than_10"] = defective_lt10
+    return {
+        "esd": esd, "file": name, "key": key,
+        "label": f"{MONTH_NAMES[my[1]]} {my[0]}" if my else name,
+        "rows": total,
+        "esuvidha_count": esuvidha,
+        "esuvidha_pct": round(esuvidha / total * 100, 2) if total else 0.0,
+        "categories": category_rows,
+        "totals": totals,
+        "consumers": consumers,
+    }
+
+
+def parse_outstanding(local, name, esd, today):
+    rows = workbook_rows(local, 39)
+    if not rows:
+        return None
+    col = {clean(h): i for i, h in enumerate(rows[0]) if clean(h)}
+    my = month_year(name)
+
+    def g(row, field):
+        i = col.get(field)
+        return row[i] if i is not None and i < len(row) else ""
+
+    cat_amt, cat_cnt, feed_amt, feed_cnt = (defaultdict(float) for _ in range(4))
+    cat_tdc, feed_tdc = defaultdict(float), defaultdict(float)
+    cat_def, feed_idx, feed_buckets = defaultdict(int), defaultdict(lambda: [0, 0]), defaultdict(lambda: [0, 0, 0])
+    buckets = {"m3": [0, 0.0], "m6": [0, 0.0], "m12": [0, 0.0]}
+    payment_months = defaultdict(lambda: [0, 0.0])
+    feeder_payment_months = defaultdict(lambda: defaultdict(lambda: [0, 0.0]))
+    ageing_consumers = []
+    total_rows = 0
+
+    for row in rows[1:]:
+        consumer = clean(g(row, "Consumer No"))
+        if not consumer and not clean(g(row, "Consumer Name")):
+            continue
+        total_rows += 1
+        cat = clean(g(row, "Category")) or "UNKNOWN"
+        feed = clean(g(row, "Feeder Name")) or "UNKNOWN"
+        amt = num(g(row, "Outstanding"))
+        status = clean(g(row, "Connection Status")).upper()
+        indexed = clean(g(row, "Indexed")).lower() in ("yes", "y", "true", "1")
+        defective = "DEFECTIVE" in clean(g(row, "Meter Status")).upper()
+        paid = parse_date(g(row, "Last Payment Date"))
+        elapsed = months_elapsed(paid, today)
+
+        if paid:
+            pkey = key_of(paid.year, paid.month)
+            payment_months[pkey][0] += 1
+            payment_months[pkey][1] += amt
+            fp = feeder_payment_months[feed][pkey]
+            fp[0] += 1
+            fp[1] += amt
+            ageing_consumers.append({
+                "esd": esd,
+                "consumer": consumer,
+                "name": clean(g(row, "Consumer Name")),
+                "phone": clean(g(row, "Mobile No")),
+                "category": cat,
+                "feeder": feed,
+                "outstanding": round(amt, 2),
+                "status": status,
+                "meter": clean(g(row, "Meter Status")),
+                "indexed": indexed,
+                "paid": paid.isoformat(),
+            })
+
+        cat_amt[cat] += amt
+        cat_cnt[cat] += 1
+        feed_amt[feed] += amt
+        feed_cnt[feed] += 1
+        if status == "TDC":
+            cat_tdc[cat] += amt
+            feed_tdc[feed] += amt
+        if defective:
+            cat_def[cat] += 1
+        fi = feed_idx[feed]
+        fi[0] += 1
+        if indexed:
+            fi[1] += 1
+        if elapsed is not None:
+            for bucket, threshold in (("m3", 3), ("m6", 6), ("m12", 12)):
+                if elapsed >= threshold and (bucket != "m12" or elapsed > 12):
+                    buckets[bucket][0] += 1
+                    buckets[bucket][1] += amt
+                    feed_buckets[feed][{"m3": 0, "m6": 1, "m12": 2}[bucket]] += 1
+
+    def pairs(mapping, count_map=None):
+        out = []
+        for k, v in mapping.items():
+            rec = {"name": k, "amount": round(v, 2)}
+            if count_map is not None:
+                rec["count"] = count_map.get(k, 0)
+            out.append(rec)
+        return sorted(out, key=lambda x: x["amount"], reverse=True)
+
+    feed_index = [{
+        "name": feed, "total": n, "indexed": idx, "not_indexed": n - idx,
+        "indexed_pct": round(idx / n * 100, 2) if n else 0.0,
+        "not_indexed_pct": round((n - idx) / n * 100, 2) if n else 0.0,
+    } for feed, (n, idx) in feed_idx.items()]
+    feed_index.sort(key=lambda x: x["indexed_pct"])
+
+    return {
+        "esd": esd, "file": name, "rows": total_rows,
+        "as_on": today.isoformat(),
+        "period": f"{MONTH_NAMES[my[1]]} {my[0]}" if my else name,
+        "category_outstanding": pairs(cat_amt, cat_cnt),
+        "feeder_outstanding": pairs(feed_amt, feed_cnt),
+        "category_tdc_outstanding": pairs(cat_tdc),
+        "feeder_tdc_outstanding": pairs(feed_tdc),
+        "category_defective": sorted(({"name": k, "count": v} for k, v in cat_def.items()),
+                                     key=lambda x: x["count"], reverse=True),
+        "feeder_indexed": feed_index,
+        "buckets": {k: {"count": v[0], "amount": round(v[1], 2)} for k, v in buckets.items()},
+        "feeder_buckets": [{"name": f, "m3": v[0], "m6": v[1], "m12": v[2]}
+                           for f, v in sorted(feed_buckets.items(), key=lambda kv: kv[1][0], reverse=True)],
+        "payment_months": {k: {"count": v[0], "amount": round(v[1], 2)}
+                           for k, v in sorted(payment_months.items())},
+        "feeder_payment_months": {
+            f: {k: {"count": v[0], "amount": round(v[1], 2)} for k, v in sorted(months.items())}
+            for f, months in feeder_payment_months.items()
+        },
+        "ageing_consumers": ageing_consumers,
+    }
+
+
+# ---- Parse cache / fast refresh -------------------------------------------
+def source_signature(meta, file_id, local):
+    """Fingerprint a cached source file for the parsed-result cache."""
+    rec = meta.get(file_id, {})
+    try:
+        mtime = os.path.getmtime(local)
+    except OSError:
+        mtime = ""
+    return "|".join(str(x) for x in (
+        PARSE_CACHE_VERSION, rec.get("token"), rec.get("size"), mtime
+    ))
+
+
+def cached_parse(kind, file_id, signature, parser, *args):
+    """Reuse a previously parsed workbook unless the source actually changed."""
+    path = os.path.join(CACHE, f"parsed_{kind}_{file_id}.json")
+    if signature:
+        try:
+            with open(path, encoding="utf-8") as f:
+                item = json.load(f)
+            if (item.get("version") == PARSE_CACHE_VERSION and
+                    item.get("signature") == signature):
+                return item["data"]
+        except (OSError, ValueError, KeyError):
+            pass
+    data = parser(*args)
+    if data is not None:
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"version": PARSE_CACHE_VERSION,
+                       "signature": signature, "data": data}, f,
+                      separators=(",", ":"))
+        os.replace(tmp, path)
+    return data
+
+
+def load_existing_payload():
+    """Load the last assembled payload from cache or the bundled snapshot."""
+    snapshot = os.path.abspath(os.path.join(BASE, os.pardir, "dashboard_snapshot.json.gz"))
+    candidates = (
+        (DATA_PATH, False),
+        (snapshot, True),
+    )
+    for path, compressed in candidates:
+        try:
+            if compressed:
+                with gzip.open(path, "rt", encoding="utf-8") as f:
+                    return json.load(f)
+            with open(path, encoding="utf-8") as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            continue
+    return None
+
+
+def sheets_changed(meta):
+    """Check only the three Sheet tabs without downloading them."""
+    def check(item):
+        tab, key, _field = item
+        local = os.path.join(FILES_DIR, f"{key}.csv")
+        if not os.path.exists(local):
+            return True
+        token = head_token(None, sheet_url(tab))
+        return bool(token and token != meta.get(key, {}).get("token"))
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        return any(pool.map(check, SHEET_TABS))
+
+
+# ---- Build pipeline -------------------------------------------------------
+def build_data(force=False, quick=False):
+    today = date.today()
+    meta = load_meta()
+    found = discover()
+    daily_entries = daily_sources()
+    all_entries = [x for group in found.values() for x in group] + \
+        [(f["id"], f["name"], None) for d in daily_entries for f in d["files"]]
+    # Probe every discovered source, including daily CSVs. A same-day CSV can
+    # be replaced in Drive without getting a new file ID; skipping its HEAD
+    # check would keep serving the old cached copy.
+    always_check = {x[0] for x in all_entries}
+    prefetch_tokens(all_entries, meta, force, quick, always_check)
+
+    if quick and not force:
+        # No source changed: skip every workbook parse and return the existing
+        # payload with a fresh timestamp. This keeps UI refresh under ~10 sec.
+        source_ids = {x[0] for x in all_entries}
+        changed = any(
+            not os.path.exists(os.path.join(FILES_DIR, f"{fid}.bin")) or
+            TOKEN_CACHE.get(fid) != meta.get(fid, {}).get("token")
+            for fid in source_ids
+        )
+        if not changed and not sheets_changed(meta):
+            existing = load_existing_payload()
+            if existing:
+                existing["generated_at"] = datetime.now(timezone.utc).isoformat()
+                existing["as_on_date"] = today.isoformat()
+                with open(DATA_PATH, "w", encoding="utf-8") as f:
+                    json.dump(existing, f, separators=(",", ":"))
+                save_meta(meta)
+                return existing
+
+    perf = {e: {} for e in ESDS}
+    billing = {e: {} for e in ESDS}
+    outstanding = {}
+    daily = None
+    sources = []
+
+    for file_id, name, _ in found["perf"]:
+        p = acquire(file_id, name, "perf", meta, force)
+        for compound, rec in parse_perf(p, name).items():
+            esd, key = compound.split("|", 1)
+            perf[esd][key] = rec
+        sources.append({"kind": "Revenue / performance report", "name": name, "id": file_id})
+
+    for file_id, name, esd in found["billing"]:
+        p = acquire(file_id, name, "billing", meta, force)
+        parsed = cached_parse(
+            "billing", file_id, source_signature(meta, file_id, p),
+            parse_billing_report, p, name, esd
+        )
+        if parsed:
+            existing = billing[esd].get(parsed["key"])
+            if not existing or parsed["rows"] > existing["rows"]:
+                billing[esd][parsed["key"]] = parsed
+                sources.append({"kind": f"Billing report · {esd.title()}", "name": name, "id": file_id})
+
+    for file_id, name, esd in found["outstanding"]:
+        p = acquire(file_id, name, "outstanding", meta, force)
+        parsed = cached_parse(
+            "outstanding", file_id, source_signature(meta, file_id, p),
+            parse_outstanding, p, name, esd, today
+        )
+        if parsed:
+            outstanding[esd] = parsed
+            sources.append({"kind": f"Outstanding · {esd.title()}", "name": name, "id": file_id})
+
+    daily_dates = {}
+    if daily_entries:
+        for entry in daily_entries:
+            try:
+                parsed = build_daily_entry(entry, meta, force, sources)
+                if parsed:
+                    parsed["available_dates"] = [d["date"] for d in daily_entries]
+                    daily_dates[entry["date"]] = parsed
+            except Exception as exc:
+                print(f"[{datetime.now():%H:%M:%S}] daily report unavailable for {entry['date']}: {exc}", file=sys.stderr)
+        if daily_dates:
+            daily = daily_dates[max(daily_dates)]
+
+    tabs = {}
+    for tab, key, _field in SHEET_TABS:
+        try:
+            local = acquire_sheet(tab, f"rev_sheet_{key}", meta, force)
+            tabs[key] = parse_sheet_tab(local, key)
+            sources.append({"kind": "Revenue data sheet", "name": f"{tab} tab", "id": f"rev_sheet_{key}"})
+        except Exception as exc:
+            print(f"[{datetime.now():%H:%M:%S}] sheet tab {tab} unavailable: {exc}", file=sys.stderr)
+
+    eff = merge_sheet(tabs)
+    payload = {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "as_on_date": today.isoformat(),
+        "esds": list(ESDS),
+        "esd_sheet_names": ESD_SHEET_NAMES,
+        "sheet_name": "NLEC REV DATA",
+        "months": sorted({k for e in ESDS for k in perf[e]}),
+        "eff_months": sorted({k for recs in eff.values() for k in recs}),
+        "billing": billing,
+        "billing_months": sorted({k for e in ESDS for k in billing[e]}),
+        "outstanding": outstanding,
+        "daily": daily,
+        "daily_dates": daily_dates,
+        "perf": perf,
+        "eff": eff,
+        "sources": sources,
+        "month_names": MONTH_NAMES,
+    }
+    with open(DATA_PATH, "w", encoding="utf-8") as f:
+        json.dump(payload, f, separators=(",", ":"))
+    save_meta(meta)
+    return payload
+
+
+def rebuild(force=False):
+    with build_lock:
+        STATE["building"] = True
+        try:
+            data = build_data(force=force)
+            STATE["data"] = data
+            STATE["built_at"] = data["generated_at"]
+            STATE["last_error"] = None
+            print(f"[{datetime.now():%H:%M:%S}] tabbed dashboard rebuilt — "
+                  f"{len(data['months'])} revenue months, {len(data['sources'])} sources", flush=True)
+            return data
+        except Exception as exc:
+            STATE["last_error"] = str(exc)
+            print(f"[{datetime.now():%H:%M:%S}] rebuild failed: {exc}", file=sys.stderr, flush=True)
+            if STATE["data"] is None:
+                try:
+                    with open(DATA_PATH, encoding="utf-8") as f:
+                        STATE["data"] = json.load(f)
+                except (OSError, ValueError):
+                    pass
+            return STATE["data"]
+        finally:
+            STATE["building"] = False
+
+
+def auto_loop():
+    while True:
+        time.sleep(AUTO_REFRESH_SECONDS)
+        if STATE["data"] is not None:
+            rebuild()
+
+
