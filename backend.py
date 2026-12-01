@@ -500,7 +500,58 @@ def acquire_sheet(tab, key, meta, force=False):
 
 
 def workbook_rows(local, max_col, hard_limit=40000):
-    """Read .xls-named XLSX workbooks (openpyxl keys off the extension)."""
+    """Read tabular source files used by billing/outstanding (xlsx/xls/csv)."""
+    lower = str(local).lower()
+    # The cached file is stored as .bin; use metadata-aware sniffing too.
+    try:
+        with open(local, "rb") as f:
+            head = f.read(4)
+    except OSError:
+        head = b""
+
+    if lower.endswith(".csv") or head.startswith(b"Date") or head.startswith(b"\xef\xbb\xbfDate"):
+        # Outstanding exports may be CSV with a different extension.
+        import csv
+        out, blanks = [], 0
+        with open(local, "r", encoding="utf-8-sig", newline="") as f:
+            for i, row in enumerate(csv.reader(f)):
+                if i >= hard_limit:
+                    break
+                vals = ["" if v is None else v for v in row[:max_col]]
+                if len(vals) < max_col:
+                    vals += [""] * (max_col - len(vals))
+                if i and not any(str(v).strip() for v in vals):
+                    blanks += 1
+                    if blanks >= 4:
+                        break
+                else:
+                    blanks = 0
+                out.append(vals)
+        return out
+
+    if lower.endswith(".xls") and not head.startswith(b"PK"):
+        # Legacy BIFF .xls
+        import xlrd
+        wb = xlrd.open_workbook(local)
+        sh = wb.sheet_by_index(0)
+        out, blanks = [], 0
+        for r in range(min(sh.nrows, hard_limit)):
+            vals = []
+            for c in range(min(max_col, sh.ncols)):
+                v = sh.cell_value(r, c)
+                vals.append("" if v is None else v)
+            if len(vals) < max_col:
+                vals += [""] * (max_col - len(vals))
+            if r and not any(str(v).strip() for v in vals):
+                blanks += 1
+                if blanks >= 4:
+                    break
+            else:
+                blanks = 0
+            out.append(vals)
+        return out
+
+    # Default: XLSX (including .xls-named XLSX files).
     from openpyxl import load_workbook
 
     tmp = os.path.join(tempfile.gettempdir(), f"tabs_{os.path.basename(local)}.xlsx")
