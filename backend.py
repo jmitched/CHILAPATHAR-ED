@@ -193,9 +193,9 @@ def list_folders(folder_ids, max_workers=12):
 
 def esd_from_text(text):
     lower = clean(text).lower()
-    if "chilapathar" in lower:
+    if "chilapathar" in lower or "chesd" in lower:
         return "CHILAPATHAR"
-    if "jonai" in lower:
+    if "jonai" in lower or "jesd" in lower:
         return "JONAI"
     return None
 
@@ -239,7 +239,9 @@ def norm_name(value):
 
 DAILY_ESD_KEYS = {
     "chilapathar": "Chilapathar ESD",
+    "chesd": "Chilapathar ESD",
     "jonai": "Jonai ESD",
+    "jesd": "Jonai ESD",
     "nlakhimpur": "North Lakhimpur ESD",
     "bihpuria": "Bihpuria ESD",
     "nowboicha": "Nowboibha ESD",

@@ -846,7 +846,7 @@ function selectedEsdList(which){
 }
 function esdRank(e){
   const s=String(e).toLowerCase();
-  return s.includes('chilapathar')?0:s.includes('jonai')?1:99;
+  return (s.includes('chilapathar')||s.includes('chesd'))?0:(s.includes('jonai')||s.includes('jesd'))?1:99;
 }
 function orderedEsds(esds){
   return esds.slice().sort((a,b)=>esdRank(a)-esdRank(b)||String(a).localeCompare(String(b)));
