@@ -224,7 +224,7 @@ def discover():
             found["billing"].append((file_id, name, esd))
 
     for e in out_entries:
-        if e["name"].lower().endswith((".xls", ".xlsx")) and "billingpaymentstatus" in e["name"].lower():
+        if e["name"].lower().endswith((".xls", ".xlsx")):
             esd = esd_from_text(e["name"])
             if esd:
                 found["outstanding"].append((e["id"], e["name"], esd))
