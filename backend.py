@@ -191,6 +191,22 @@ def list_folders(folder_ids, max_workers=12):
         return list(pool.map(list_folder, ids))
 
 
+def walk_files(folder_id, extensions, name_contains=None, max_depth=3):
+    """Recursively collect files from a Drive folder tree."""
+    exts = tuple(x.lower() for x in extensions)
+    found, pending = [], [(folder_id, 0)]
+    while pending:
+        fid, depth = pending.pop(0)
+        for e in list_folder(fid):
+            name = e["name"]
+            lower = name.lower()
+            if lower.endswith(exts) and (not name_contains or name_contains in lower):
+                found.append(e)
+            elif depth < max_depth and not re.search(r"\.[A-Za-z0-9]{2,5}$", name):
+                pending.append((e["id"], depth + 1))
+    return found
+
+
 def esd_from_text(text):
     lower = clean(text).lower()
     if "chilapathar" in lower or "chesd" in lower:
@@ -204,12 +220,11 @@ def discover():
     """Return {perf, billing, outstanding} lists of (id, name, esd)."""
     found = {"perf": [], "billing": [], "outstanding": []}
 
-    perf_entries, root_entries, out_entries = list_folders(
-        (F_PERF, F_BILL_ROOT, F_OUTSTANDING), max_workers=3
+    root_entries, out_entries = list_folders(
+        (F_BILL_ROOT, F_OUTSTANDING), max_workers=2
     )
-    for e in perf_entries:
-        if e["name"].lower().endswith(".csv") and "performance_report" in e["name"].lower():
-            found["perf"].append((e["id"], e["name"], None))
+    for e in walk_files(F_PERF, (".csv",), "performance_report"):
+        found["perf"].append((e["id"], e["name"], None))
 
     # Billing reports live inside ESD sub-folders; also accept files at root.
     billing_folders = [e for e in root_entries if not re.search(r"\.[A-Za-z0-9]{2,5}$", e["name"])]
@@ -224,7 +239,7 @@ def discover():
             found["billing"].append((file_id, name, esd))
 
     for e in out_entries:
-        if e["name"].lower().endswith((".xls", ".xlsx")):
+        if e["name"].lower().endswith((".csv", ".xls", ".xlsx")):
             esd = esd_from_text(e["name"])
             if esd:
                 found["outstanding"].append((e["id"], e["name"], esd))
