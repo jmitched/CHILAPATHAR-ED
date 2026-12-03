@@ -122,19 +122,78 @@ def save_snapshot(data):
     Path(tmp).replace(SNAPSHOT)
 
 
+def has_revenue(data):
+    perf = (data or {}).get("perf") or {}
+    return any(perf.get(esd) for esd in getattr(backend, "ESDS", ("CHILAPATHAR", "JONAI")))
+
+
+STRUCTURE_CHECK_SECONDS = 30 * 60
+
+
+def snapshot_age_seconds(data):
+    """Age of the snapshot, used to decide whether to probe Drive for changes."""
+    try:
+        generated = datetime.fromisoformat(str((data or {}).get("generated_at", "")))
+    except (TypeError, ValueError):
+        return float("inf")
+    if generated.tzinfo is None:
+        generated = generated.replace(tzinfo=timezone.utc)
+    return max((datetime.now(timezone.utc) - generated).total_seconds(), 0.0)
+
+
+def structure_changed(data):
+    """Cheaply compare the live Drive tree with the sources in the snapshot.
+
+    Only folder listings are fetched, so discovering a new year/month folder
+    (for example ``2027``) does not require downloading its files first.
+    """
+    known = {str(s.get("id")) for s in (data.get("sources") or []) if s.get("id")}
+    for group in backend.discover().values():
+        for file_id, _name, _esd in group:
+            if file_id not in known:
+                return True
+    try:
+        live_dates = {entry["date"] for entry in backend.daily_sources()}
+        known_dates = set((data.get("daily_dates") or {}).keys())
+        if live_dates - known_dates:
+            return True
+    except Exception:
+        pass
+    return False
+
+
 @st.cache_data(show_spinner="Loading dashboard snapshot…", ttl=15 * 60)
 def get_data():
-    """Load instantly from the bundled snapshot; build only if none exists."""
+    """Load instantly from the bundled snapshot; self-heal when Drive changes."""
     try:
-        return load_snapshot()
+        data = load_snapshot()
+        if not has_revenue(data):
+            raise ValueError("Snapshot has no revenue rows")
     except Exception:
-        # First run without a bundled snapshot: build once from Google Drive.
+        # Missing snapshot or a stale snapshot without revenue: build from Drive.
         data = backend.build_data(force=False)
         try:
             save_snapshot(data)
         except Exception:
             pass  # read-only filesystem: in-memory cache still works
         return data
+
+    # Existing snapshots still need to notice a new year folder or month. Probe
+    # the folder tree at most every 30 minutes; never lose a good snapshot when
+    # the network is temporarily unavailable.
+    if snapshot_age_seconds(data) >= STRUCTURE_CHECK_SECONDS:
+        try:
+            if structure_changed(data):
+                fresh = live_build_data()
+                if has_revenue(fresh) or not has_revenue(data):
+                    data = fresh
+                    try:
+                        save_snapshot(fresh)
+                    except Exception:
+                        pass
+        except Exception:
+            pass
+    return data
 
 
 def embedded_html(data) -> str:
@@ -286,9 +345,20 @@ if refresh_clicked:
         executor.shutdown(wait=False, cancel_futures=True)
     else:
         executor.shutdown(wait=False, cancel_futures=True)
-        save_snapshot(fresh)
-        st.cache_data.clear()
-        refresh_marker.html(REFRESH_MARKER_DONE)
+        previous = None
+        try:
+            previous = load_snapshot()
+        except Exception:
+            pass
+        if not has_revenue(fresh) and previous and has_revenue(previous):
+            # A transient Drive/parse problem must not replace a good snapshot
+            # with an empty one.
+            refresh_marker.html(REFRESH_MARKER_DONE)
+            refresh_toast("Refresh returned no revenue rows. Keeping the existing snapshot.")
+        else:
+            save_snapshot(fresh)
+            st.cache_data.clear()
+            refresh_marker.html(REFRESH_MARKER_DONE)
         # Continue in this run so the marker reaches the iframe before the
         # component is replaced with the refreshed payload.
 

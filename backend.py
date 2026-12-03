@@ -191,19 +191,33 @@ def list_folders(folder_ids, max_workers=12):
         return list(pool.map(list_folder, ids))
 
 
-def walk_files(folder_id, extensions, name_contains=None, max_depth=3):
-    """Recursively collect files from a Drive folder tree."""
+def walk_files(folder_id, extensions, name_contains=None, max_depth=5):
+    """Recursively collect files from a Drive folder tree, keeping folder paths.
+
+    The tree is discovered at runtime, so adding a folder such as ``2027`` or a
+    new month level does not require a code change.
+    """
     exts = tuple(x.lower() for x in extensions)
-    found, pending = [], [(folder_id, 0)]
-    while pending:
-        fid, depth = pending.pop(0)
-        for e in list_folder(fid):
-            name = e["name"]
-            lower = name.lower()
-            if lower.endswith(exts) and (not name_contains or name_contains in lower):
-                found.append(e)
-            elif depth < max_depth and not re.search(r"\.[A-Za-z0-9]{2,5}$", name):
-                pending.append((e["id"], depth + 1))
+    found, seen_folders, seen_files = [], {folder_id}, set()
+    level = [(folder_id, 0, ())]
+    while level:
+        with ThreadPoolExecutor(max_workers=min(8, len(level))) as pool:
+            listings = list(pool.map(lambda item: list_folder(item[0]), level))
+        next_level = []
+        for (fid, depth, path), entries in zip(level, listings):
+            for e in entries:
+                name = e["name"]
+                lower = name.lower()
+                if lower.endswith(exts) and (not name_contains or name_contains in lower):
+                    if e["id"] not in seen_files:
+                        seen_files.add(e["id"])
+                        found.append({**e, "path": list(path)})
+                elif depth < max_depth and not re.search(r"\.[A-Za-z0-9]{2,5}$", name):
+                    if e["id"] not in seen_folders:
+                        seen_folders.add(e["id"])
+                        next_level.append((e["id"], depth + 1, path + (name,)))
+        level = next_level
+    found.sort(key=lambda x: (x["name"].lower(), x["id"]))
     return found
 
 
@@ -216,33 +230,31 @@ def esd_from_text(text):
     return None
 
 
+def esd_from_path(name, path=None):
+    for text in [name] + list(reversed(path or [])):
+        esd = esd_from_text(text)
+        if esd:
+            return esd
+    return None
+
+
 def discover():
     """Return {perf, billing, outstanding} lists of (id, name, esd)."""
     found = {"perf": [], "billing": [], "outstanding": []}
 
-    root_entries, out_entries = list_folders(
-        (F_BILL_ROOT, F_OUTSTANDING), max_workers=2
-    )
+    # Files may be nested under year/month folders; never hard-code years.
     for e in walk_files(F_PERF, (".csv",), "performance_report"):
         found["perf"].append((e["id"], e["name"], None))
 
-    # Billing reports live inside ESD sub-folders; also accept files at root.
-    billing_folders = [e for e in root_entries if not re.search(r"\.[A-Za-z0-9]{2,5}$", e["name"])]
-    sources = [(e["id"], e["name"], esd_from_text(e["name"])) for e in root_entries
-               if re.search(r"\.(xls|xlsx)$", e["name"], re.I)]
-    for folder, entries in zip(billing_folders, list_folders(f["id"] for f in billing_folders)):
-        for e in entries:
-            if re.search(r"\.(xls|xlsx)$", e["name"], re.I):
-                sources.append((e["id"], e["name"], esd_from_text(folder["name"]) or esd_from_text(e["name"])))
-    for file_id, name, esd in sources:
+    for e in walk_files(F_BILL_ROOT, (".xls", ".xlsx")):
+        esd = esd_from_path(e["name"], e.get("path"))
         if esd:
-            found["billing"].append((file_id, name, esd))
+            found["billing"].append((e["id"], e["name"], esd))
 
-    for e in out_entries:
-        if e["name"].lower().endswith((".csv", ".xls", ".xlsx")):
-            esd = esd_from_text(e["name"])
-            if esd:
-                found["outstanding"].append((e["id"], e["name"], esd))
+    for e in walk_files(F_OUTSTANDING, (".csv", ".xls", ".xlsx")):
+        esd = esd_from_path(e["name"], e.get("path"))
+        if esd:
+            found["outstanding"].append((e["id"], e["name"], esd))
     return found
 
 

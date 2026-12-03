@@ -1,0 +1,144 @@
+CHILAPATHAR ED DASHBOARD - DATA SOURCE LIST
+Prepared: 2026-12-02
+Applies to: Streamlit / Flask / Android dashboard variants in this workspace
+
+OVERVIEW
+- Dashboard title: CHILAPATHAR ED
+- Tabs: Daily, Revenue, Billing, Outstanding
+- Public Google Drive / Google Sheet sources are fetched directly (no OAuth/service account).
+- Folder discovery now follows year sub-folders inside the performance folder.
+- App-generated fields: generated_at (UTC timestamp), as_on_date (current app date; used for Outstanding ageing/payment-age).
+
+GOOGLE DRIVE / SHEET SOURCES
+
+1) DAILY DATA
+   Source: Daily sub-division performance folder
+   Folder ID: 1O-H-LG6fWvk3sNefKinNANltlZ-C5-Kk
+   Structure: YYYY / MONTH / DD.csv
+   File types: .csv
+   Current coverage: 11 dated CSVs from 2026-11-22 to 2026-12-02
+   Current dated CSV examples: 22.csv, 23.csv, 24.csv, 25.csv, 26.csv, 27.csv, 28.csv, 29.csv, 30.csv, 1.csv, 2.csv
+
+   Fields used:
+   - Date: derived from YYYY-MM-DD path; shown as Date column only when multiple dates are selected.
+   - Sub Division Name: source column; Chilapathar/Jonai ED rows feed ED tables, all others feed NLEC.
+   - Total Consumer: source column.
+   - Total Billable Consumer: source column.
+   - Total Billed: source column.
+   - Billing %: source column (Total Billed / Total Billable Consumer x 100).
+   - Arrear Demand: source column "Arread Demand" (CSV spelling), displayed as Arrear Demand.
+   - Currend Demand: source column "Currend Demand" (header spelling preserved).
+   - Arrear Collection (Consolidated): source column.
+   - Collection: source column "Total Collection", displayed as Collection.
+   - Paid Consumer %: Paid Consumer Count (Consolidated) / Total Billed x 100.
+   - Collection %: source column.
+   - NLEC rows: all non-ED sub-division rows from same dated CSV; same field rules as ED.
+
+2) REVENUE DATA - PERFORMANCE REPORTS
+   Source: APDCL Performance CSV folder
+   Folder ID: 1wk8VTDrcVDZKiPAfOct3kBu64ItRpvdp
+   Structure: YYYY / APDCL_PERFORMANCE_REPORT_*.csv
+   Year sub-folders:
+   - 2025: 1Sq__MqpKkO_2owEOIrvulEn52l2eZA0N
+   - 2026: 1eu2HAgEHS_xZekFlW5lcvyAbULiw0Thj
+   File types: .csv
+   Current coverage: 24 reports (12 for 2025, 12 for 2026), including November and December 2026
+
+   Fields used:
+   - ESD: Division/Sub Division columns, normalized to Chilapathar ESD / Jonai ESD.
+   - Month: YYYY-MM key parsed from performance report filename.
+   - Quarter: Q1-Q4 derived from month number; quarter selection overrides month selector.
+   - Total consumers: source column Total Consumers.
+   - Billable consumers: source column Billable Consumers.
+   - Consumer billed: source column Consumer Billed.
+   - Billing %: Consumer Billed / Billable Consumers x 100.
+   - Arrear demand: source column Arrear Demand.
+   - Arrear collection: source column Arrear Collection.
+   - Monthly table/charts: filtered by ESD, year, month or quarter; charts show latest selected month.
+
+3) REVENUE DATA - NLEC REV DATA SHEET
+   Source: Google Sheet "NLEC REV DATA"
+   Sheet ID: 1uYz9cpL0FH53cf13259DsRxfMMtrEZQY
+   Tabs used: BE, CE, AT&C Loss
+   AT&C Loss sheet tab GID reference in code: 1244298181
+
+   Fields used:
+   - BE %: BE tab; month column mapped from ESD name rows.
+   - CE %: CE tab; month column mapped from ESD name rows (highlighted KPI).
+   - AT&C Loss %: 100 - (BE% x CE% / 100). Use sheet value when within +/-2 points of calculated value; otherwise use calculated value.
+
+4) BILLING DATA
+   Source: Billing report workbooks root folder
+   Root folder ID: 1eB6NCEKIaJPv-9PBScEBQM6-X-3NpG8b
+   ESD sub-folders:
+   - CHILAPATHAR: 1psFeUbsmSjY96JtG_40ZyYIjGwYUZ4EV
+   - JONAI: 1L9WtEsuSmZD4N48LDavx7u83_Bu1CBi-
+   File pattern: armsBillingReport-*.xls / *.xlsx
+   File types: .xls, .xlsx
+   Current coverage: 22 workbooks (12 Chilapathar, 10 Jonai), latest month 2026-12
+
+   Fields used:
+   - Month/report: YYYY-MM key parsed from billing workbook filename.
+   - Bills processed: count of workbook rows with Consumer No or Consumer Name.
+   - Billing %: Consumer Billed / Billable Consumers x 100 from matching Revenue/APDCL performance report.
+   - eSuvidha bills: count of rows where Updated By contains eSuvidha.
+   - eSuvidha Billing %: eSuvidha bills / bills processed x 100.
+   - Category Code Name: source column; category rows group billing-quality counts.
+   - Bills: count of rows in category for selected workbook.
+   - 0 units: rows where UNIB = 0.
+   - <10 units: rows where UNIB < 10, including zero.
+   - 0-unit %: 0 units / bills x 100.
+   - Defective meters: rows where Metering Status contains DEFECTIVE.
+   - Estimated billing: rows where Billing Status contains ESTIMATED.
+   - Defective + estimated: rows where meter is DEFECTIVE and bill is ESTIMATED.
+   - Consumer exception fields: Consumer No, Consumer Name, Bill Date, Billing Status, Metering Status, Units billed (UNIB).
+   - Issues: derived tags - 0 units billed; Less than 10 units billed; Defective meters · 0 units; Defective meters · <10 units.
+   - Consumer exception rows: rows with UNIB < 10, filtered by issue, ESD, category, billing status, metering status.
+
+5) OUTSTANDING DATA
+   Source: billingPaymentStatus / Outstanding folder
+   Folder ID: 1zpjDIb2qhqR0QhBBW8PP9UZi1q9QKLfZ
+   Current files:
+   - CHILAPATHAR: 1Ri5qUobwYUWjtqUr3S8lrQOXUQkkRP7G (CHILAPATHAR.xlsx)
+   - JONAI: 1Gr97ei9kdHBmgpDKXqZ_gvLzjGYBOOfB (JONAI.xls)
+
+   Accepted file types: .csv, .xls, .xlsx
+   ESD name recognition:
+   - CHILAPATHAR / CHESD -> Chilapathar ESD
+   - JONAI / JESD -> Jonai ESD
+
+   Fields used:
+   - As-on date: app current date; used for ageing and payment-age calculations.
+   - ESD: from folder/file name mapping.
+   - Name (category/feeder): source column Category or Feeder Name depending on table.
+   - Outstanding: sum of source column Outstanding.
+   - Consumers: count of consumer rows in group.
+   - TDC outstanding: rows where Connection Status = TDC; sum by category/feeder.
+   - Defective meters: rows where Meter Status contains DEFECTIVE.
+   - Indexed / Not indexed: Indexed = Yes / Y / True / 1; Not indexed = all other values.
+   - Indexed % / Not indexed %: Indexed / feeder consumers x 100; Not indexed % = 100 - Indexed %.
+   - >=3 months: cumulative bucket, full months from Last Payment Date to as-on date >= 3.
+   - >=6 months: cumulative bucket, full months from Last Payment Date to as-on date >= 6.
+   - >12 months: cumulative bucket, full months from Last Payment Date to as-on date > 12.
+   - Consumer No / Consumer Name: source columns.
+   - Phone No: source column Mobile No, displayed as Phone No.
+   - Category / Feeder: source columns Category and Feeder Name.
+   - Last payment: source column Last Payment Date.
+   - No-payment months: full calendar months from Last Payment Date to as-on date.
+   - Payment Age: label from No-payment months (>=2, >=3, >=5, >=6 or >12 months).
+   - Connection / Meter: source columns Connection Status and Meter Status.
+   - Ageing filters: client-side amount floor/search/sort on Outstanding amount.
+   - GHOST / DUMMY feeders: unchecked by default in consumer table filter.
+
+CURRENT DISCOVERY RULES (runtime, no hard-coded years)
+- Performance folder: recursive scan up to 5 folder levels, collecting .csv files whose names contain "performance_report".
+- Billing folder: recursive scan of the ESD sub-folders (CHILAPATHAR / JONAI), collecting .xls and .xlsx workbooks.
+- Outstanding folder: recursive scan for .csv, .xls, .xlsx files whose file name or parent folder maps to CHILAPATHAR/CHESD or JONAI/JESD.
+- Daily folder: YYYY / MONTH / DD.csv dated files; the year is read from folder names, not a fixed list.
+- Revenue sheet: BE, CE and AT&C Loss tabs from NLEC REV DATA.
+- New year folders (for example 2027), new month folders and new ESD/period sub-folders are detected automatically on the next rebuild/refresh.
+- Streamlit additionally compares the live folder tree with the bundled snapshot at most every 30 minutes and rebuilds only when a new file/date appears.
+
+NOTES
+- Admin panel "Metric Sources & Formulas" in the dashboard contains the same source/formula mapping for authorized users.
+- This list reflects the current workspace code/configuration and live folder/file IDs identified during inspection.
