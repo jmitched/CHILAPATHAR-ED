@@ -1,23 +1,29 @@
 CHILAPATHAR ED DASHBOARD - DATA SOURCE LIST
-Prepared: 2026-12-02
+Prepared: 2026-12-03
 Applies to: Streamlit / Flask / Android dashboard variants in this workspace
 
 OVERVIEW
 - Dashboard title: CHILAPATHAR ED
 - Tabs: Daily, Revenue, Billing, Outstanding
 - Public Google Drive / Google Sheet sources are fetched directly (no OAuth/service account).
-- Folder discovery now follows year sub-folders inside the performance folder.
+- Source root (remapped): https://drive.google.com/drive/folders/1NfeoCPedcGheKYiqmUJwjFHuD28QN4jM
+- Root folder ID: 1NfeoCPedcGheKYiqmUJwjFHuD28QN4jM
+- Child folders are resolved by name at runtime, so folder IDs can change without a code edit.
+- Folder discovery now follows year sub-folders inside the performance, daily and billing folders.
 - App-generated fields: generated_at (UTC timestamp), as_on_date (current app date; used for Outstanding ageing/payment-age).
 
 GOOGLE DRIVE / SHEET SOURCES
 
 1) DAILY DATA
-   Source: Daily sub-division performance folder
-   Folder ID: 1O-H-LG6fWvk3sNefKinNANltlZ-C5-Kk
+   Source: DAILY DATA sub-division performance folder
+   Root child name: DAILY DATA
+   Folder ID: 1SBYvqRJT6lbQKA_c1pDmEk1jWYtiwpS0
    Structure: YYYY / MONTH / DD.csv
    File types: .csv
-   Current coverage: 11 dated CSVs from 2026-11-22 to 2026-12-02
-   Current dated CSV examples: 22.csv, 23.csv, 24.csv, 25.csv, 26.csv, 27.csv, 28.csv, 29.csv, 30.csv, 1.csv, 2.csv
+   Current year folder: 2026 (1SygicJB9TpGEUwp-no3kDhp7hmzryQOz)
+   Current month folders: NOVEMBER 2026, DECEMBER 2026
+   Current coverage: 12 dated CSVs from 2026-11-22 to 2026-12-03
+   Current dated CSV examples: 22.csv, 23.csv, 24.csv, 25.csv, 26.csv, 27.csv, 28.csv, 29.csv, 30.csv, 1.csv, 2.csv, 3.csv
 
    Fields used:
    - Date: derived from YYYY-MM-DD path; shown as Date column only when multiple dates are selected.
@@ -35,12 +41,13 @@ GOOGLE DRIVE / SHEET SOURCES
    - NLEC rows: all non-ED sub-division rows from same dated CSV; same field rules as ED.
 
 2) REVENUE DATA - PERFORMANCE REPORTS
-   Source: APDCL Performance CSV folder
-   Folder ID: 1wk8VTDrcVDZKiPAfOct3kBu64ItRpvdp
+   Source: APDCL PERFORMANCE REPORT CSV folder
+   Root child name: APDCL PERFORMANCE REPORT
+   Folder ID: 1I0_CO2PkoJEDu752O88IC7T4334N0Ye0
    Structure: YYYY / APDCL_PERFORMANCE_REPORT_*.csv
    Year sub-folders:
-   - 2025: 1Sq__MqpKkO_2owEOIrvulEn52l2eZA0N
-   - 2026: 1eu2HAgEHS_xZekFlW5lcvyAbULiw0Thj
+   - 2025: 1GnHCX_va4zP6x1lno7EsFDH-q1W6UZvb
+   - 2026: 1qeDAfITvPU47vx4NBTgAJMwZ9kSbPbWD
    File types: .csv
    Current coverage: 24 reports (12 for 2025, 12 for 2026), including November and December 2026
 
@@ -57,8 +64,10 @@ GOOGLE DRIVE / SHEET SOURCES
    - Monthly table/charts: filtered by ESD, year, month or quarter; charts show latest selected month.
 
 3) REVENUE DATA - NLEC REV DATA SHEET
-   Source: Google Sheet "NLEC REV DATA"
-   Sheet ID: 1uYz9cpL0FH53cf13259DsRxfMMtrEZQY
+   Preferred source: "NLEC REV DATA.xlsx" in the remapped root folder
+   File ID: 1F8wPtoMcc_G3LahfKkPqmbtv47Gq3VVD
+   Fallback source: published Google Sheet "NLEC REV DATA"
+   Fallback Sheet ID: 1uYz9cpL0FH53cf13259DsRxfMMtrEZQY
    Tabs used: BE, CE, AT&C Loss
    AT&C Loss sheet tab GID reference in code: 1244298181
 
@@ -68,11 +77,13 @@ GOOGLE DRIVE / SHEET SOURCES
    - AT&C Loss %: 100 - (BE% x CE% / 100). Use sheet value when within +/-2 points of calculated value; otherwise use calculated value.
 
 4) BILLING DATA
-   Source: Billing report workbooks root folder
-   Root folder ID: 1eB6NCEKIaJPv-9PBScEBQM6-X-3NpG8b
+   Source: BILLING REPORT workbooks folder
+   Root child name: BILLING REPORT
+   Root folder ID: 1UetTtVlXowV2pBBgWFMkthI29EtTQBds
    ESD sub-folders:
-   - CHILAPATHAR: 1psFeUbsmSjY96JtG_40ZyYIjGwYUZ4EV
-   - JONAI: 1L9WtEsuSmZD4N48LDavx7u83_Bu1CBi-
+   - CHILAPATHAR: 12yHt8M2CAjY_q_a3mjInFC6Fx5kO8bTk
+   - JONAI: 1EzGoA5GcW9wQPwY31s_lLixBUvsbBL24
+   Per-ESD year sub-folders: CHILAPATHAR / 2026 (1BJ0OTNbuz1pkqL_O3Crhl0OpjAr2ROhC), JONAI / 2026 (1QQc7sNZFzMNgFUJZZ7kK99yyO0ETJXmD)
    File pattern: armsBillingReport-*.xls / *.xlsx
    File types: .xls, .xlsx
    Current coverage: 22 workbooks (12 Chilapathar, 10 Jonai), latest month 2026-12
@@ -97,10 +108,11 @@ GOOGLE DRIVE / SHEET SOURCES
 
 5) OUTSTANDING DATA
    Source: billingPaymentStatus / Outstanding folder
-   Folder ID: 1zpjDIb2qhqR0QhBBW8PP9UZi1q9QKLfZ
+   Root child name: billingPaymentStatus
+   Folder ID: 1idS1fCbKUdd8AmimYT8F87y11ZoIHuQN
    Current files:
-   - CHILAPATHAR: 1Ri5qUobwYUWjtqUr3S8lrQOXUQkkRP7G (CHILAPATHAR.xlsx)
-   - JONAI: 1Gr97ei9kdHBmgpDKXqZ_gvLzjGYBOOfB (JONAI.xls)
+   - CHILAPATHAR: 1IZ-84xPrSMAnQU9E5ff2F_gULg0tluLM (CHILAPATHAR.xlsx)
+   - JONAI: 1dI1cs2pai3EtOYsMB2VlbylMUEfT1Bmo (JONAI.xls)
 
    Accepted file types: .csv, .xls, .xlsx
    ESD name recognition:
@@ -131,11 +143,12 @@ GOOGLE DRIVE / SHEET SOURCES
    - GHOST / DUMMY feeders: unchecked by default in consumer table filter.
 
 CURRENT DISCOVERY RULES (runtime, no hard-coded years)
+- Root folder: the fixed root ID 1NfeoCPedcGheKYiqmUJwjFHuD28QN4jM is listed once per process; child folders named APDCL PERFORMANCE REPORT, BILLING REPORT, billingPaymentStatus and DAILY DATA are matched by name, and NLEC REV DATA.xlsx is matched by filename.
 - Performance folder: recursive scan up to 5 folder levels, collecting .csv files whose names contain "performance_report".
 - Billing folder: recursive scan of the ESD sub-folders (CHILAPATHAR / JONAI), collecting .xls and .xlsx workbooks.
 - Outstanding folder: recursive scan for .csv, .xls, .xlsx files whose file name or parent folder maps to CHILAPATHAR/CHESD or JONAI/JESD.
 - Daily folder: YYYY / MONTH / DD.csv dated files; the year is read from folder names, not a fixed list.
-- Revenue sheet: BE, CE and AT&C Loss tabs from NLEC REV DATA.
+- Revenue sheet: BE, CE and AT&C Loss tabs read from NLEC REV DATA.xlsx, with the published NLEC REV DATA Google Sheet as fallback.
 - New year folders (for example 2027), new month folders and new ESD/period sub-folders are detected automatically on the next rebuild/refresh.
 - Streamlit additionally compares the live folder tree with the bundled snapshot at most every 30 minutes and rebuilds only when a new file/date appears.
 

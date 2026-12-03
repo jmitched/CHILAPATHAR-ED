@@ -38,11 +38,16 @@ META_PATH = os.path.join(CACHE, "meta.json")
 DATA_PATH = os.path.join(CACHE, "dashboard_data.json")
 
 # ---- Sources supplied by the user -----------------------------------------
-F_PERF = "1wk8VTDrcVDZKiPAfOct3kBu64ItRpvdp"            # APDCL PERFORMANCE REPORT
-F_BILL_ROOT = "1eB6NCEKIaJPv-9PBScEBQM6-X-3NpG8b"       # BILLING REPORT (ESD sub-folders)
-F_OUTSTANDING = "1zpjDIb2qhqR0QhBBW8PP9UZi1q9QKLfZ"     # billingPaymentStatus
-F_DAILY = "1O-H-LG6fWvk3sNefKinNANltlZ-C5-Kk"           # Daily sub-division performance (year/month/day CSVs)
-SHEET_ID = "1uYz9cpL0FH53cf13259DsRxfMMtrEZQY"          # NLEC REV DATA
+# New root folder (remapped): https://drive.google.com/drive/folders/1NfeoCPedcGheKYiqmUJwjFHuD28QN4jM
+F_ROOT = "1NfeoCPedcGheKYiqmUJwjFHuD28QN4jM"
+F_PERF = "1I0_CO2PkoJEDu752O88IC7T4334N0Ye0"            # APDCL PERFORMANCE REPORT
+F_BILL_ROOT = "1UetTtVlXowV2pBBgWFMkthI29EtTQBds"       # BILLING REPORT (ESD sub-folders)
+F_OUTSTANDING = "1idS1fCbKUdd8AmimYT8F87y11ZoIHuQN"     # billingPaymentStatus
+F_DAILY = "1SBYvqRJT6lbQKA_c1pDmEk1jWYtiwpS0"           # DAILY DATA (year/month/day CSVs)
+# Revenue sheet: prefer the xlsx in the new root folder; fall back to the
+# published Google Sheet if the file is unavailable.
+SHEET_FILE_ID = "1F8wPtoMcc_G3LahfKkPqmbtv47Gq3VVD"      # NLEC REV DATA.xlsx
+SHEET_ID = "1uYz9cpL0FH53cf13259DsRxfMMtrEZQY"          # legacy NLEC REV DATA sheet fallback
 SHEET_TABS = [
     ("BE", "be", "be"),
     ("CE", "ce", "ce"),
@@ -191,6 +196,40 @@ def list_folders(folder_ids, max_workers=12):
         return list(pool.map(list_folder, ids))
 
 
+ROOT_RESOLVED = False
+
+
+def resolve_root_sources(force=False):
+    """Resolve source folder/file IDs from the remapped root Drive folder.
+
+    The root folder is the only fixed ID: child folders are matched by name so
+    moving them to new Drive IDs does not need another code change.
+    """
+    global F_PERF, F_BILL_ROOT, F_OUTSTANDING, F_DAILY, SHEET_FILE_ID, ROOT_RESOLVED
+    if ROOT_RESOLVED and not force:
+        return
+    try:
+        entries = list_folder(F_ROOT)
+    except Exception:
+        return
+    if not entries:
+        return
+    targets = {
+        "apdcl performance report": "F_PERF",
+        "billing report": "F_BILL_ROOT",
+        "billingpaymentstatus": "F_OUTSTANDING",
+        "daily data": "F_DAILY",
+    }
+    for entry in entries:
+        name = clean(entry["name"]).lower()
+        key = targets.get(name)
+        if key:
+            globals()[key] = entry["id"]
+        elif "nlec rev data" in name and name.endswith((".xlsx", ".xls", ".csv")):
+            SHEET_FILE_ID = entry["id"]
+    ROOT_RESOLVED = True
+
+
 def walk_files(folder_id, extensions, name_contains=None, max_depth=5):
     """Recursively collect files from a Drive folder tree, keeping folder paths.
 
@@ -240,6 +279,7 @@ def esd_from_path(name, path=None):
 
 def discover():
     """Return {perf, billing, outstanding} lists of (id, name, esd)."""
+    resolve_root_sources()
     found = {"perf": [], "billing": [], "outstanding": []}
 
     # Files may be nested under year/month folders; never hard-code years.
@@ -289,6 +329,7 @@ def daily_sources():
     A date can have more than one CSV (sub-division details and a separate
     UNITS BILLED file), so files are grouped by date.
     """
+    resolve_root_sources()
     grouped = {}
     year_entries = [e for e in list_folder(F_DAILY)
                     if not re.search(r"\.[A-Za-z0-9]{2,5}$", e["name"])]
@@ -506,9 +547,66 @@ def sheet_url(tab):
             f"?tqx=out:csv&sheet={urllib.parse.quote(tab)}")
 
 
+def sheet_rows_from_local(tab):
+    """Read a BE/CE/AT&C tab from the local NLEC xlsx in the root folder."""
+    resolve_root_sources()
+    if not SHEET_FILE_ID:
+        return None
+    try:
+        local = acquire(SHEET_FILE_ID, "NLEC REV DATA.xlsx", "sheet-file", {}, force=False)
+        from openpyxl import load_workbook
+
+        tmp = os.path.join(tempfile.gettempdir(), f"tabs_{os.path.basename(local)}.xlsx")
+        shutil.copyfile(local, tmp)
+        wb = load_workbook(tmp, read_only=True, data_only=True)
+        name_map = {clean(n).lower(): n for n in wb.sheetnames}
+        sheet_name = name_map.get(clean(tab).lower())
+        if not sheet_name:
+            wb.close()
+            return None
+        sh = wb[sheet_name]
+        rows = []
+        for row in sh.iter_rows(min_row=1, max_row=300, max_col=30, values_only=True):
+            vals = ["" if v is None else v for v in row]
+            if len(vals) < 30:
+                vals += [""] * (30 - len(vals))
+            rows.append(vals)
+        wb.close()
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        return rows
+    except Exception as exc:
+        print(f"[{datetime.now():%H:%M:%S}] local sheet {tab} unavailable: {exc}", file=sys.stderr)
+        return None
+
+
 def acquire_sheet(tab, key, meta, force=False):
-    """Cache each tab of the linked Google Sheet as CSV."""
+    """Cache each revenue sheet tab as CSV.
+
+    Prefer the NLEC xlsx in the remapped root folder; fall back to the legacy
+    published Google Sheet if that file cannot be read.
+    """
     local = os.path.join(FILES_DIR, f"{key}.csv")
+
+    # Preferred source: xlsx file in the new root folder.
+    rows = sheet_rows_from_local(tab)
+    if rows is not None:
+        token = f"local-xlsx|{SHEET_FILE_ID}|{len(rows)}"
+        cached = meta.get(key, {})
+        if not force and token == cached.get("token") and os.path.exists(local):
+            return local
+        tmp = local + ".part"
+        with open(tmp, "w", encoding="utf-8-sig", newline="") as f:
+            csv.writer(f).writerows(rows)
+        os.replace(tmp, local)
+        meta[key] = {"token": token, "name": f"Sheet tab: {tab}", "kind": "sheet-file",
+                     "size": sum(len(str(v)) for row in rows for v in row),
+                     "fetched": datetime.now(timezone.utc).isoformat()}
+        return local
+
+    # Fallback: legacy published Google Sheet tabs.
     url = sheet_url(tab)
     token = None if force else head_token(None, url)
     cached = meta.get(key, {})
