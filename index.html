@@ -473,14 +473,25 @@ body.mobile-view .modal-card{padding:18px}
       </div>
       <div class="section">
         <div class="section-head">
-          <h2>PROBABLE HIGH UNITS BILLED</h2>
+          <h2>PROBABLE HIGH UNITS BILLED — CHILAPATHAR</h2>
           <div class="filters">
-            <input id="billHighSearch" type="search" placeholder="Search consumer no., bill type" title="Search probable high units billed">
-            <button class="export" data-export="billHighTable">Export CSV</button>
+            <input id="billHighSearchChilapathar" type="search" placeholder="Search consumer no., bill type" title="Search probable high units billed · Chilapathar">
+            <button class="export" data-export="billHighTableChilapathar">Export CSV</button>
           </div>
         </div>
-        <div class="hint margin" id="billHighHint"></div>
-        <div id="billHighTable"></div>
+        <div class="hint margin" id="billHighHintChilapathar"></div>
+        <div id="billHighTableChilapathar"></div>
+      </div>
+      <div class="section">
+        <div class="section-head">
+          <h2>PROBABLE HIGH UNITS BILLED — JONAI</h2>
+          <div class="filters">
+            <input id="billHighSearchJonai" type="search" placeholder="Search consumer no., bill type" title="Search probable high units billed · Jonai">
+            <button class="export" data-export="billHighTableJonai">Export CSV</button>
+          </div>
+        </div>
+        <div class="hint margin" id="billHighHintJonai"></div>
+        <div id="billHighTableJonai"></div>
       </div>
       <div class="section"><div class="section-head"><h2>Category-wise 0 units &amp; less than 10 units billed</h2><button class="export" data-export="billUnitsTable">Export CSV</button></div><div id="billUnitsTable"></div></div>
       <div class="section"><div class="section-head"><h2>Category-wise defective meters &amp; estimated billing</h2><button class="export" data-export="billDefTable">Export CSV</button></div><div id="billDefTable"></div></div>
@@ -756,7 +767,7 @@ let storedAdmin = false;
 try { storedAdmin = sessionStorage.getItem('edAdmin') === '1'; } catch (e) {}
 let DATA = null;
 const S = {tab:'daily',admin:storedAdmin,dailyDates:null,nlecDates:null,
-  revEsd:'BOTH',revYear:'',revMonth:'',revQuarters:null,billEsd:'BOTH',billYear:'',billMonth:'',billIssueSel:null,billIssueSearch:'',billHighSearch:'',
+  revEsd:'BOTH',revYear:'',revMonth:'',revQuarters:null,billEsd:'BOTH',billYear:'',billMonth:'',billIssueSel:null,billIssueSearch:'',billHighSearchChilapathar:'',billHighSearchJonai:'',
   billIssueEsds:null,billIssueCats:null,billIssueStatuses:null,billIssueMeters:null,
   outEsd:'BOTH',outYear:'',outMonth:'',outAgeSearch:'',outAgeMinAmount:'',outAgeSort:'months',
   outAgeMonths:null,outAgeCats:null,outAgeEsds:null,outFeeders:null,outConnections:null,outMeters:null,
@@ -1058,27 +1069,32 @@ function renderBilling(){
     {key:'esuvidha_count',label:'eSuvidha bills'},{key:'pct',label:'eSuvidha Billing %'}],
     rows.map(r=>({esd:r.esd,month:r.label,rows:r.rows,esuvidha_count:r.esuvidha_count,pct:pct(r.esuvidha_pct)})),'billEsTable');
 
-  const highBase=rows.flatMap(r=>(r.high_units||[]).map(c=>({
-    esd:esdTitle(c.esd||r.esd),month:monthLabel(c.month||r.key),consumer:c.consumer,
-    connected_load:num(c.connected_load),units:num(c.units),
-    current_demand:num(c.current_demand),bill_type:c.bill_type||'',ratio:num(c.ratio)
-  }))).sort((a,b)=>b.ratio-a.ratio||a.esd.localeCompare(b.esd)||
-    String(a.consumer).localeCompare(String(b.consumer)));
-  $('#billHighSearch').value=S.billHighSearch;
-  const hq=(S.billHighSearch||'').trim().toLowerCase();
-  const highRows=highBase.filter(r=>!hq||[r.esd,r.month,r.consumer,r.bill_type]
-    .some(v=>String(v||'').toLowerCase().includes(hq)));
-  $('#billHighHint').textContent=highRows.length+' consumer(s) · UNIB ÷ Connected Load ≥ 300 · '+
-    'Current Demand ≥ 3000 · Bill Type = NOR · No. LOf Days ≤ 31';
-  const highDisplay=highRows.map(r=>({
-    consumer:r.consumer,connected_load:fmt(r.connected_load,2),units:fmt(r.units,0),
-    current_demand:fmt(r.current_demand,2),bill_type:r.bill_type
-  }));
-  table('billHighTable',[
+  const highCols=[
     {key:'consumer',label:'Consumer No',l:true},{key:'connected_load',label:'Connected Load'},
     {key:'units',label:'UNIB'},{key:'current_demand',label:'Current Demand'},
     {key:'bill_type',label:'Bill Type',l:true}
-  ],highDisplay,'billHighTable',highDisplay);
+  ];
+  const renderHigh=(esd,tableId,hintId,searchId,stateKey)=>{
+    const base=billRows(esd,S.billYear,S.billMonth).flatMap(r=>(r.high_units||[]).map(c=>({
+      consumer:c.consumer,connected_load:num(c.connected_load),units:num(c.units),
+      current_demand:num(c.current_demand),bill_type:c.bill_type||'',ratio:num(c.ratio)
+    }))).sort((a,b)=>b.ratio-a.ratio||String(a.consumer).localeCompare(String(b.consumer)));
+    $(searchId).value=S[stateKey];
+    const q=(S[stateKey]||'').trim().toLowerCase();
+    const matched=base.filter(r=>!q||[r.consumer,r.bill_type]
+      .some(v=>String(v||'').toLowerCase().includes(q)));
+    $(hintId).textContent=matched.length+' consumer(s) · UNIB ÷ Connected Load ≥ 300 · '+
+      'Current Demand ≥ 3000 · Bill Type = NOR · No. LOf Days ≤ 31';
+    const display=matched.map(r=>({
+      consumer:r.consumer,connected_load:fmt(r.connected_load,2),units:fmt(r.units,0),
+      current_demand:fmt(r.current_demand,2),bill_type:r.bill_type
+    }));
+    table(tableId,highCols,display,tableId,display);
+  };
+  renderHigh('CHILAPATHAR','billHighTableChilapathar','billHighHintChilapathar',
+    '#billHighSearchChilapathar','billHighSearchChilapathar');
+  renderHigh('JONAI','billHighTableJonai','billHighHintJonai',
+    '#billHighSearchJonai','billHighSearchJonai');
 
   const baseIssueRows=rows.flatMap(r=>(r.consumers||[]).map(c=>({
     esd:esdTitle(c.esd||r.esd),month:monthLabel(r.key),consumer:c.consumer,name:c.name,
@@ -1393,7 +1409,8 @@ function bind(){
   $('#outAgeSearch').addEventListener('input',e=>{S.outAgeSearch=e.target.value;renderOutstanding();});
   $('#outAgeMinAmount').addEventListener('input',e=>{S.outAgeMinAmount=e.target.value;renderOutstanding();});
   $('#billIssueSearch').addEventListener('input',e=>{S.billIssueSearch=e.target.value;renderBilling();});
-  $('#billHighSearch').addEventListener('input',e=>{S.billHighSearch=e.target.value;renderBilling();});
+  $('#billHighSearchChilapathar').addEventListener('input',e=>{S.billHighSearchChilapathar=e.target.value;renderBilling();});
+  $('#billHighSearchJonai').addEventListener('input',e=>{S.billHighSearchJonai=e.target.value;renderBilling();});
   $$('[data-dd-toggle]').forEach(b=>b.onclick=e=>{
     e.stopPropagation();
     const box=b.closest('.dropdown');

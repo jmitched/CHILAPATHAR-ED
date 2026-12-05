@@ -68,7 +68,7 @@ minutes, keeping the existing data if Google is unreachable.
 ## Behaviour
 
 - Four tabs: Daily, Revenue, Billing, Outstanding.
-- Billing → **PROBABLE HIGH UNITS BILLED** lists Consumer No, Connected Load, UNIB, Current Demand and Bill Type for rows where `UNIB ÷ Connected Load ≥ 300`, `Current Demand ≥ 3000`, `Bill Type = NOR` and `No. LOf Days ≤ 31`. The list follows the ESD/Year/Month filters and has search plus CSV export.
+- Billing → separate **PROBABLE HIGH UNITS BILLED — CHILAPATHAR** and **PROBABLE HIGH UNITS BILLED — JONAI** sections. Each lists Consumer No, Connected Load, UNIB, Current Demand and Bill Type for rows where `UNIB ÷ Connected Load ≥ 300`, `Current Demand ≥ 3000`, `Bill Type = NOR` and `No. LOf Days ≤ 31`. Both follow the Year/Month filters and have their own search plus CSV export.
 - Outstanding → Consumer-wise no-payment details shows **Phone No** immediately after Consumer Name (from the source `Mobile No` column); search and CSV include it.
 - Daily has independent ED and NLEC date checkbox dropdowns; latest date is selected by default.
 - NLEC falls back to the latest date when no dates are checked.
