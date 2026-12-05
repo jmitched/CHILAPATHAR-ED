@@ -479,7 +479,6 @@ body.mobile-view .modal-card{padding:18px}
             <button class="export" data-export="billHighTableChilapathar">Export CSV</button>
           </div>
         </div>
-        <div class="hint margin" id="billHighHintChilapathar"></div>
         <div id="billHighTableChilapathar"></div>
       </div>
       <div class="section">
@@ -490,7 +489,6 @@ body.mobile-view .modal-card{padding:18px}
             <button class="export" data-export="billHighTableJonai">Export CSV</button>
           </div>
         </div>
-        <div class="hint margin" id="billHighHintJonai"></div>
         <div id="billHighTableJonai"></div>
       </div>
       <div class="section"><div class="section-head"><h2>Category-wise 0 units &amp; less than 10 units billed</h2><button class="export" data-export="billUnitsTable">Export CSV</button></div><div id="billUnitsTable"></div></div>
@@ -1074,7 +1072,7 @@ function renderBilling(){
     {key:'units',label:'UNIB'},{key:'current_demand',label:'Current Demand'},
     {key:'bill_type',label:'Bill Type',l:true}
   ];
-  const renderHigh=(esd,tableId,hintId,searchId,stateKey)=>{
+  const renderHigh=(esd,tableId,searchId,stateKey)=>{
     const base=billRows(esd,S.billYear,S.billMonth).flatMap(r=>(r.high_units||[]).map(c=>({
       consumer:c.consumer,connected_load:num(c.connected_load),units:num(c.units),
       current_demand:num(c.current_demand),bill_type:c.bill_type||'',ratio:num(c.ratio)
@@ -1083,17 +1081,15 @@ function renderBilling(){
     const q=(S[stateKey]||'').trim().toLowerCase();
     const matched=base.filter(r=>!q||[r.consumer,r.bill_type]
       .some(v=>String(v||'').toLowerCase().includes(q)));
-    $(hintId).textContent=matched.length+' consumer(s) · UNIB ÷ Connected Load ≥ 300 · '+
-      'Current Demand ≥ 3000 · Bill Type = NOR · No. LOf Days ≤ 31';
     const display=matched.map(r=>({
       consumer:r.consumer,connected_load:fmt(r.connected_load,2),units:fmt(r.units,0),
       current_demand:fmt(r.current_demand,2),bill_type:r.bill_type
     }));
     table(tableId,highCols,display,tableId,display);
   };
-  renderHigh('CHILAPATHAR','billHighTableChilapathar','billHighHintChilapathar',
+  renderHigh('CHILAPATHAR','billHighTableChilapathar',
     '#billHighSearchChilapathar','billHighSearchChilapathar');
-  renderHigh('JONAI','billHighTableJonai','billHighHintJonai',
+  renderHigh('JONAI','billHighTableJonai',
     '#billHighSearchJonai','billHighSearchJonai');
 
   const baseIssueRows=rows.flatMap(r=>(r.consumers||[]).map(c=>({
