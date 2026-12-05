@@ -356,7 +356,13 @@ if refresh_clicked:
             refresh_marker.html(REFRESH_MARKER_DONE)
             refresh_toast("Refresh returned no revenue rows. Keeping the existing snapshot.")
         else:
-            save_snapshot(fresh)
+            try:
+                save_snapshot(fresh)
+                st.session_state.pop("_live_payload", None)
+            except Exception:
+                # Read-only filesystem: keep the refreshed payload in this
+                # session so the dashboard still shows the new data.
+                st.session_state["_live_payload"] = fresh
             st.cache_data.clear()
             refresh_marker.html(REFRESH_MARKER_DONE)
         # Continue in this run so the marker reaches the iframe before the
@@ -364,6 +370,9 @@ if refresh_clicked:
 
 try:
     data = get_data()
+    live = st.session_state.get("_live_payload")
+    if live is not None:
+        data = live
 except Exception as exc:
     st.error(
         "Unable to load dashboard data. Check that Google Drive is reachable "
