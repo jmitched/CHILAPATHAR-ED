@@ -77,6 +77,15 @@ body.admin .admin-only{display:block!important}
 .section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
 .section-head h2{font-size:14px;margin:0;letter-spacing:.2px}
 .section-head .hint{font-size:11px;color:var(--muted)}
+.section.high-units{background:linear-gradient(160deg,#fff3f3,#fffafa);border-color:#efcccc;box-shadow:0 1px 2px rgba(155,44,44,.08)}
+.section.high-units .section-head h2{color:#8f2f2f}
+.section.high-units .table-wrap{background:#fff;border-color:#eed7d7}
+.hu-status{padding:4px 6px;border:1px solid #d9c2c2;border-radius:6px;background:#fff;font-size:11px;color:#5a2c2c}
+.hu-status:focus{outline:none;border-color:#d98a8a;box-shadow:0 0 0 2px rgba(199,62,62,.14)}
+.hu-corrected{width:118px;padding:4px 6px;border:1px solid #d9c2c2;border-radius:6px;text-align:right;font-size:12px;background:#fff;color:#16324f}
+.hu-corrected:focus{outline:none;border-color:var(--cyan);box-shadow:0 0 0 2px rgba(42,168,200,.14)}
+tbody tr.hu-selected{background:#e7f7eb}
+tbody tr.hu-selected:hover{background:#dcf2e3}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
 .kpi-break{grid-column:1/-1;height:0}
 .kpi{background:linear-gradient(160deg,#f8fbff,#fff);border:1px solid var(--border);border-left:4px solid var(--teal);
@@ -471,7 +480,7 @@ body.mobile-view .modal-card{padding:18px}
         <div class="section"><div class="section-head"><h2>eSuvidha Billing %</h2></div><div id="billEsChart"></div></div>
         <div class="section"><div class="section-head"><h2>Category-wise 0 units billed</h2></div><div id="billZeroChart"></div></div>
       </div>
-      <div class="section">
+      <div class="section high-units">
         <div class="section-head">
           <h2>PROBABLE HIGH UNITS BILLED — CHILAPATHAR</h2>
           <div class="filters">
@@ -481,7 +490,7 @@ body.mobile-view .modal-card{padding:18px}
         </div>
         <div id="billHighTableChilapathar"></div>
       </div>
-      <div class="section">
+      <div class="section high-units">
         <div class="section-head">
           <h2>PROBABLE HIGH UNITS BILLED — JONAI</h2>
           <div class="filters">
@@ -771,6 +780,29 @@ const S = {tab:'daily',admin:storedAdmin,dailyDates:null,nlecDates:null,
   outAgeMonths:null,outAgeCats:null,outAgeEsds:null,outFeeders:null,outConnections:null,outMeters:null,
   periodTouched:{daily:false,rev:false,bill:false,out:false}};
 const TABLES = {};
+const HIGH_EDITS_KEY = 'edHighEdits';
+let HIGH_EDITS = {};
+try { HIGH_EDITS = JSON.parse(localStorage.getItem(HIGH_EDITS_KEY) || '{}') || {}; } catch (e) { HIGH_EDITS = {}; }
+const saveHighEdits = () => { try { localStorage.setItem(HIGH_EDITS_KEY, JSON.stringify(HIGH_EDITS)); } catch (e) {} };
+const highKey = (esd, month, consumer) => esd + '|' + month + '|' + String(consumer);
+const HIGH_STATUS_LABEL = {rectified:'Rectified', no_change:'Correct / No Change'};
+function pullRectifiedDemand(){
+  if(!DATA || !DATA.billing) return;
+  let changed = false;
+  Object.keys(HIGH_EDITS).forEach(key=>{
+    const edit = HIGH_EDITS[key];
+    if(!edit || edit.status !== 'rectified') return;
+    const parts = key.split('|');
+    const esd = parts[0], month = parts[1], consumer = parts.slice(2).join('|');
+    const rec = DATA.billing[esd] && DATA.billing[esd][month];
+    const row = ((rec && rec.high_units) || []).find(c => String(c.consumer) === consumer);
+    if(row){
+      const v = num(row.current_demand);
+      if(edit.corrected !== v){ edit.corrected = v; changed = true; }
+    }
+  });
+  if(changed) saveHighEdits();
+}
 
 function options(el, list, selected){
   el.innerHTML = list.map(o => `<option value="${esc(o.v)}"${String(o.v)===String(selected)?' selected':''}>${esc(o.t)}</option>`).join('');
@@ -1068,24 +1100,58 @@ function renderBilling(){
     rows.map(r=>({esd:r.esd,month:r.label,rows:r.rows,esuvidha_count:r.esuvidha_count,pct:pct(r.esuvidha_pct)})),'billEsTable');
 
   const highCols=[
-    {key:'consumer',label:'Consumer No',l:true},{key:'connected_load',label:'Connected Load'},
-    {key:'units',label:'UNIB'},{key:'current_demand',label:'Current Demand'},
-    {key:'bill_type',label:'Bill Type',l:true}
+    {key:'consumer',label:'Consumer No',l:true},{key:'category',label:'Category',l:true},
+    {key:'connected_load',label:'Connected Load'},{key:'units',label:'UNIB'},
+    {key:'current_demand',label:'Current Demand'},{key:'corrected',label:'Corrected Current Demand'},
+    {key:'bill_type',label:'Bill Type',l:true},{key:'action',label:'Action',l:true}
   ];
   const renderHigh=(esd,tableId,searchId,stateKey)=>{
     const base=billRows(esd,S.billYear,S.billMonth).flatMap(r=>(r.high_units||[]).map(c=>({
-      consumer:c.consumer,connected_load:num(c.connected_load),units:num(c.units),
+      esd:esd,month:r.key,consumer:c.consumer,category:c.category||'UNKNOWN',
+      connected_load:num(c.connected_load),units:num(c.units),
       current_demand:num(c.current_demand),bill_type:c.bill_type||'',ratio:num(c.ratio)
     }))).sort((a,b)=>b.ratio-a.ratio||String(a.consumer).localeCompare(String(b.consumer)));
     $(searchId).value=S[stateKey];
     const q=(S[stateKey]||'').trim().toLowerCase();
-    const matched=base.filter(r=>!q||[r.consumer,r.bill_type]
+    const matched=base.filter(r=>!q||[r.consumer,r.category,r.bill_type]
       .some(v=>String(v||'').toLowerCase().includes(q)));
-    const display=matched.map(r=>({
-      consumer:r.consumer,connected_load:fmt(r.connected_load,2),units:fmt(r.units,0),
-      current_demand:fmt(r.current_demand,2),bill_type:r.bill_type
-    }));
-    table(tableId,highCols,display,tableId,display);
+    const exportRows=matched.map(r=>{
+      const key=highKey(r.esd,r.month,r.consumer);
+      const edit=HIGH_EDITS[key]||{};
+      const corrected=edit.corrected!=null?num(edit.corrected):r.current_demand;
+      return {_key:key,consumer:r.consumer,category:r.category,
+        connected_load:fmt(r.connected_load,2),units:fmt(r.units,0),
+        current_demand:fmt(r.current_demand,2),corrected:fmt(corrected,2),
+        bill_type:r.bill_type,
+        action:edit.status?(HIGH_STATUS_LABEL[edit.status]||edit.status):''};
+    });
+    TABLES[tableId]={cols:highCols,rows:exportRows,viewRows:exportRows,limit:ROW_PAGE};
+    const el=document.getElementById(tableId); if(!el) return;
+    const head=`<thead><tr>${highCols.map(c=>`<th class="${c.l?'l':''}">${esc(c.label)}</th>`).join('')}</tr></thead>`;
+    if(!matched.length){
+      el.innerHTML=`<div class="table-wrap"><table>${head}<tbody><tr><td colspan="${highCols.length}" class="empty">No data available</td></tr></tbody></table></div>`;
+      return;
+    }
+    const body=matched.map(r=>{
+      const key=highKey(r.esd,r.month,r.consumer);
+      const edit=HIGH_EDITS[key]||{};
+      const status=edit.status||'';
+      const corrected=edit.corrected!=null?num(edit.corrected):r.current_demand;
+      const opts=['<option value="">— Select —</option>',
+        `<option value="rectified"${status==='rectified'?' selected':''}>Rectified</option>`,
+        `<option value="no_change"${status==='no_change'?' selected':''}>Correct / No Change</option>`].join('');
+      return `<tr class="hu-row${status?' hu-selected':''}" data-hu-key="${esc(key)}">
+        <td class="l">${esc(r.consumer)}</td>
+        <td class="l">${esc(r.category)}</td>
+        <td>${fmt(r.connected_load,2)}</td>
+        <td>${fmt(r.units,0)}</td>
+        <td>${fmt(r.current_demand,2)}</td>
+        <td><input class="hu-corrected" type="text" inputmode="decimal" data-hu-key="${esc(key)}" data-hu-table="${esc(tableId)}" data-hu-current="${r.current_demand}" value="${corrected}"></td>
+        <td class="l">${esc(r.bill_type)}</td>
+        <td class="l"><select class="hu-status" data-hu-key="${esc(key)}" data-hu-current="${r.current_demand}">${opts}</select></td>
+      </tr>`;
+    }).join('');
+    el.innerHTML=`<div class="table-wrap"><table>${head}<tbody>${body}</tbody></table></div>`;
   };
   renderHigh('CHILAPATHAR','billHighTableChilapathar',
     '#billHighSearchChilapathar','billHighSearchChilapathar');
@@ -1452,6 +1518,33 @@ function bind(){
     t.limit=(t.limit||ROW_PAGE)+ROW_PAGE; drawTable(b.dataset.showMore);
   });
   $$('[data-export]').forEach(b=>b.onclick=()=>exportTable(b.dataset.export));
+  document.addEventListener('change',e=>{
+    const sel=e.target && e.target.closest ? e.target.closest('.hu-status') : null;
+    if(!sel) return;
+    const key=sel.dataset.huKey, status=sel.value, current=num(sel.dataset.huCurrent);
+    if(!status){
+      delete HIGH_EDITS[key];
+    } else {
+      const edit=HIGH_EDITS[key]||{};
+      edit.status=status;
+      if(status==='no_change' || edit.corrected==null) edit.corrected=current;
+      HIGH_EDITS[key]=edit;
+    }
+    saveHighEdits();
+    renderBilling();
+  });
+  document.addEventListener('input',e=>{
+    const inp=e.target && e.target.closest ? e.target.closest('.hu-corrected') : null;
+    if(!inp) return;
+    const key=inp.dataset.huKey;
+    const edit=HIGH_EDITS[key]||{status:''};
+    const raw=String(inp.value||'').replace(/[^0-9.\-]/g,'');
+    edit.corrected=raw===''?null:Number(raw);
+    HIGH_EDITS[key]=edit;
+    saveHighEdits();
+    const t=TABLES[inp.dataset.huTable];
+    if(t){ const row=(t.rows||[]).find(r=>r._key===key); if(row) row.corrected=fmt(edit.corrected,2); }
+  });
   $('#viewToggleBtn').onclick=()=>{ mobileView=!mobileView; applyView(); };
   $('#dailyCurrentBtn').onclick=()=>{
     if(!DATA) return;
@@ -1497,6 +1590,7 @@ async function load(){
   DATA=await r.json();
   invalidate();
   applyCurrentPeriodDefaults();
+  pullRectifiedDemand();
   $('#syncTime').textContent=new Date(DATA.generated_at).toLocaleString('en-IN');
   $('#statusText').textContent='LIVE'; $('#statusDot').classList.remove('warn');
   renderAll();
@@ -1511,7 +1605,7 @@ load().catch(e=>{
   $('#statusDot').classList.add('warn'); console.error(e);
 });
 setInterval(async()=>{ try{const d=await (await fetch('/api/data')).json();
-  if(DATA&&d.generated_at!==DATA.generated_at){DATA=d;invalidate();applyCurrentPeriodDefaults();renderAll();$('#syncTime').textContent=new Date(d.generated_at).toLocaleString('en-IN');} }catch(e){} },60000);
+  if(DATA&&d.generated_at!==DATA.generated_at){DATA=d;invalidate();applyCurrentPeriodDefaults();pullRectifiedDemand();renderAll();$('#syncTime').textContent=new Date(d.generated_at).toLocaleString('en-IN');} }catch(e){} },60000);
 </script>
 </body>
 </html>

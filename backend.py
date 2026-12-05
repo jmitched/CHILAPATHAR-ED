@@ -58,7 +58,7 @@ SHEET_GID = "1244298181"  # AT&C Loss tab in the user's link
 ESDS = ("CHILAPATHAR", "JONAI")
 ESD_SHEET_NAMES = {"CHILAPATHAR": "Chilapathar ESD", "JONAI": "Jonai ESD"}
 AUTO_REFRESH_SECONDS = 15 * 60
-PARSE_CACHE_VERSION = 2
+PARSE_CACHE_VERSION = 3
 UA = {"User-Agent": "Mozilla/5.0 (compatible; ESD-Tabbed-Dashboard/1.0)"}
 
 MONTHS = {
@@ -856,6 +856,7 @@ def parse_billing_report(local, name, esd):
             high_units.append({
                 "esd": esd, "month": key,
                 "consumer": clean(g(row, "Consumer No")),
+                "category": cat,
                 "connected_load": round(connected_load, 2),
                 "units": units,
                 "current_demand": round(current_demand, 2),
@@ -1046,22 +1047,54 @@ def cached_parse(kind, file_id, signature, parser, *args):
 
 
 def load_existing_payload():
-    """Load the last assembled payload from cache or the bundled snapshot."""
-    snapshot = os.path.abspath(os.path.join(BASE, os.pardir, "dashboard_snapshot.json.gz"))
+    """Load the last assembled payload from cache or the bundled snapshot.
+
+    Prefer the richer payload and, when both are equivalent, the most recently
+    generated one. A stale local cache must never replace a good bundled
+    snapshot (or lose high-units rows) during a quick refresh.
+    """
+    snapshot = os.path.join(BASE, "dashboard_snapshot.json.gz")
+    legacy_snapshot = os.path.abspath(os.path.join(BASE, os.pardir, "dashboard_snapshot.json.gz"))
     candidates = (
         (DATA_PATH, False),
         (snapshot, True),
+        (legacy_snapshot, True),
     )
+
+    def score(data):
+        billing = data.get("billing") or {}
+        reports = [r for months in billing.values() for r in months.values()]
+        high = sum(len(r.get("high_units") or []) for r in reports)
+        categorised = sum(
+            1 for r in reports
+            if any("category" in c for c in (r.get("high_units") or []))
+        )
+        return (
+            high,
+            categorised,
+            len(data.get("billing_months") or []),
+            len(data.get("daily_dates") or {}),
+            len(data.get("sources") or []),
+            str(data.get("generated_at") or ""),
+        )
+
+    best = None
+    best_score = None
     for path, compressed in candidates:
         try:
             if compressed:
                 with gzip.open(path, "rt", encoding="utf-8") as f:
-                    return json.load(f)
-            with open(path, encoding="utf-8") as f:
-                return json.load(f)
+                    data = json.load(f)
+            else:
+                with open(path, encoding="utf-8") as f:
+                    data = json.load(f)
         except (OSError, ValueError):
             continue
-    return None
+        current = score(data)
+        if best is None or current > best_score:
+            best = data
+            best_score = current
+    return best
 
 
 def sheets_changed(meta):
