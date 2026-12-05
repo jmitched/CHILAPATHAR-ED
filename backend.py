@@ -58,7 +58,7 @@ SHEET_GID = "1244298181"  # AT&C Loss tab in the user's link
 ESDS = ("CHILAPATHAR", "JONAI")
 ESD_SHEET_NAMES = {"CHILAPATHAR": "Chilapathar ESD", "JONAI": "Jonai ESD"}
 AUTO_REFRESH_SECONDS = 15 * 60
-PARSE_CACHE_VERSION = 1
+PARSE_CACHE_VERSION = 2
 UA = {"User-Agent": "Mozilla/5.0 (compatible; ESD-Tabbed-Dashboard/1.0)"}
 
 MONTHS = {
@@ -816,6 +816,7 @@ def parse_billing_report(local, name, esd):
     })
     total = esuvidha = defective_zero = defective_lt10 = 0
     consumers = []
+    high_units = []
     for row in rows[1:]:
         if not (clean(g(row, "Consumer No")) or clean(g(row, "Consumer Name"))):
             continue
@@ -843,6 +844,25 @@ def parse_billing_report(local, name, esd):
             defective_lt10 += 1
         if "esuvidha" in clean(g(row, "Updated By")).lower():
             esuvidha += 1
+        connected_load = optional_num(g(row, "Connected Load"))
+        current_demand = optional_num(g(row, "Current Demand"))
+        bill_type = clean(g(row, "Bill Type"))
+        bill_days = optional_num(g(row, "No. LOf Days"))
+        if (connected_load and connected_load > 0
+                and units / connected_load >= 300
+                and current_demand is not None and current_demand >= 3000
+                and bill_type.upper() == "NOR"
+                and bill_days is not None and bill_days <= 31):
+            high_units.append({
+                "esd": esd, "month": key,
+                "consumer": clean(g(row, "Consumer No")),
+                "connected_load": round(connected_load, 2),
+                "units": units,
+                "current_demand": round(current_demand, 2),
+                "bill_type": bill_type,
+                "days": bill_days,
+                "ratio": round(units / connected_load, 1),
+            })
         if units < 10:
             consumers.append({
                 "esd": esd, "month": key,
@@ -870,6 +890,7 @@ def parse_billing_report(local, name, esd):
         "categories": category_rows,
         "totals": totals,
         "consumers": consumers,
+        "high_units": high_units,
     }
 
 
