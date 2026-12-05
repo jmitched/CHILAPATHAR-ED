@@ -84,6 +84,12 @@ body.admin .admin-only{display:block!important}
 .hu-status:focus{outline:none;border-color:#d98a8a;box-shadow:0 0 0 2px rgba(199,62,62,.14)}
 .hu-corrected{width:118px;padding:4px 6px;border:1px solid #d9c2c2;border-radius:6px;text-align:right;font-size:12px;background:#fff;color:#16324f}
 .hu-corrected:focus{outline:none;border-color:var(--cyan);box-shadow:0 0 0 2px rgba(42,168,200,.14)}
+.hu-status:disabled,.hu-corrected:disabled{background:#e7f2e9;color:#3f6b4c;border-color:#c8ddcc;cursor:not-allowed;opacity:1}
+.hu-lock{font-size:11px;margin-left:4px;color:#3f6b4c}
+.hu-unlock{margin-left:6px;padding:3px 7px;border:1px solid #c8ddcc;border-radius:6px;background:#eef7f0;color:#2f6141;font-size:11px;cursor:pointer}
+.hu-unlock:hover{background:#dcefdf}
+.hu-sheet-status{font-size:11px;color:#8f2f2f;margin:2px 0 6px}
+.hu-sync{white-space:nowrap}
 tbody tr.hu-selected{background:#e7f7eb}
 tbody tr.hu-selected:hover{background:#dcf2e3}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
@@ -485,9 +491,11 @@ body.mobile-view .modal-card{padding:18px}
           <h2>PROBABLE HIGH UNITS BILLED — CHILAPATHAR</h2>
           <div class="filters">
             <input id="billHighSearchChilapathar" type="search" placeholder="Search consumer no., bill type" title="Search probable high units billed · Chilapathar">
+            <button class="export hu-sync" id="billHighSyncChilapathar" type="button" title="Recalculate the high-units table, save it to the Google Sheet and display the saved data">↻ Refresh &amp; Save</button>
             <button class="export" data-export="billHighTableChilapathar">Export CSV</button>
           </div>
         </div>
+        <div class="hint hu-sheet-status" id="billHighSheetStatusChilapathar"></div>
         <div id="billHighTableChilapathar"></div>
       </div>
       <div class="section high-units">
@@ -495,9 +503,11 @@ body.mobile-view .modal-card{padding:18px}
           <h2>PROBABLE HIGH UNITS BILLED — JONAI</h2>
           <div class="filters">
             <input id="billHighSearchJonai" type="search" placeholder="Search consumer no., bill type" title="Search probable high units billed · Jonai">
+            <button class="export hu-sync" id="billHighSyncJonai" type="button" title="Recalculate the high-units table, save it to the Google Sheet and display the saved data">↻ Refresh &amp; Save</button>
             <button class="export" data-export="billHighTableJonai">Export CSV</button>
           </div>
         </div>
+        <div class="hint hu-sheet-status" id="billHighSheetStatusJonai"></div>
         <div id="billHighTableJonai"></div>
       </div>
       <div class="section"><div class="section-head"><h2>Category-wise 0 units &amp; less than 10 units billed</h2><button class="export" data-export="billUnitsTable">Export CSV</button></div><div id="billUnitsTable"></div></div>
@@ -621,6 +631,16 @@ body.mobile-view .modal-card{padding:18px}
       <div class="section-head"><h2>Metric Sources &amp; Formulas</h2><button class="export" data-export="formulaTable">Export CSV</button></div>
       <div id="formulaTable"></div>
     </div>
+    <div class="section">
+      <div class="section-head"><h2>Google Sheet sync — high units</h2></div>
+      <p class="hint">Deploy the included Apps Script as a Web App (access: Anyone), then paste its <b>/exec</b> URL here. The high-units table is appended to the <b>UPDATED DATA</b> tab with date and time on every Refresh.</p>
+      <div class="filters">
+        <input id="sheetEndpointInput" type="url" placeholder="https://script.google.com/macros/s/…/exec" style="min-width:420px">
+        <button class="export" id="sheetEndpointSave" type="button">Save URL</button>
+        <button class="export" id="sheetEndpointTest" type="button">Test &amp; Load</button>
+      </div>
+      <div class="hint" id="sheetEndpointStatus"></div>
+    </div>
   </section>
 
   <div class="modal" id="adminModal" role="dialog" aria-modal="true" aria-labelledby="adminModalTitle">
@@ -692,6 +712,23 @@ const shortDate = key => { const p=String(key||'').split('-'); const names=['','
 const esdTitle = e => String(e).charAt(0)+String(e).slice(1).toLowerCase();
 const ESD_ORDER = ['Chilapathar ESD','Jonai ESD'];
 const ADMIN_PASSWORD = '40007735';
+// ---- PROBABLE HIGH UNITS → Google Sheet ------------------------------------
+const HIGH_SHEET = {
+  sheetId: '1psJSCY8pRN1XI3gzrgKYnYomYrqZ3qjPGjRRsdxruZc',
+  tab: 'UPDATED DATA',
+  token: 'CHILAPATHAR-ED-2026',
+  endpoint: (() => { try { return localStorage.getItem('edSheetEndpoint') || ''; } catch (e) { return ''; } })()
+};
+const HIGH_SHEET_LOCAL_KEY = 'edHighSheetLocal';
+const HIGH_SHEET_TIMEOUT = 15000;
+let SHEET_ROWS = [];
+let SHEET_BATCH = 0;
+let SHEET_UPDATED_AT = '';
+let SHEET_READY = false;
+let SHEET_READ_STARTED = false;
+let SHEET_BUSY = false;
+const edMode = () => { try { return (window.__EDProgress && window.__EDProgress.mode && window.__EDProgress.mode()) || ''; } catch (e) { return ''; } };
+const sheetOffline = () => edMode() === 'standalone' || !navigator.onLine;
 const SRC_ROOT = 'Remapped Drive root 1NfeoCPedcGheKYiqmUJwjFHuD28QN4jM (child folders are resolved by name at runtime)';
 const SRC_DAILY = 'Daily sub-division folder 1SBYvqRJT6lbQKA_c1pDmEk1jWYtiwpS0 / YYYY / MONTH / DD.csv';
 const SRC_PERF = 'APDCL Performance CSV folder 1I0_CO2PkoJEDu752O88IC7T4334N0Ye0 / YYYY / APDCL_PERFORMANCE_REPORT_*.csv';
@@ -833,6 +870,270 @@ function pullRectifiedDemand(){
   if(changed) saveHighEdits();
 }
 
+// ---- High-units Google Sheet bridge ----------------------------------------
+const fmtDateTime = ts => {
+  if(!ts) return '-';
+  const d = new Date(ts);
+  return isNaN(d.getTime()) ? String(ts) : d.toLocaleString('en-IN');
+};
+const sheetNumber = v => Number(String(v == null ? '' : v).replace(/[^0-9.\-]/g, '')) || 0;
+const sheetAction = v => {
+  const s = String(v == null ? '' : v).toLowerCase();
+  if(!s) return '';
+  if(/rectif/.test(s)) return 'rectified';
+  if(/correct|no change/.test(s)) return 'no_change';
+  return s === 'no_change' ? 'no_change' : '';
+};
+function setSheetStatus(message, isError){
+  ['#billHighSheetStatusChilapathar','#billHighSheetStatusJonai','#sheetEndpointStatus'].forEach(id=>{
+    const el = $(id); if(!el) return;
+    el.textContent = message || '';
+    el.style.color = isError ? '#b42323' : '';
+    el.style.fontWeight = isError ? '700' : '';
+  });
+}
+function sheetJsonp(buildUrl, timeout){
+  return new Promise((resolve, reject)=>{
+    const cb = '__edSheet' + Math.random().toString(36).slice(2);
+    const script = document.createElement('script');
+    let settled = false;
+    let timer = null;
+    const cleanup = ()=>{
+      if(settled) return;
+      settled = true;
+      try { delete window[cb]; } catch (e) { window[cb] = undefined; }
+      if(script.parentNode) script.parentNode.removeChild(script);
+      if(timer !== null) clearTimeout(timer);
+    };
+    const finish = (fn, value)=>{ cleanup(); fn(value); };
+    timer = setTimeout(()=>finish(reject, new Error('Google Sheet read timed out')), timeout || HIGH_SHEET_TIMEOUT);
+    window[cb] = data => finish(resolve, data);
+    script.onerror = ()=>finish(reject, new Error('Google Sheet read failed'));
+    script.src = buildUrl(cb);
+    document.head.appendChild(script);
+  });
+}
+function sheetReadRemote(){
+  if(HIGH_SHEET.endpoint){
+    const base = HIGH_SHEET.endpoint + (HIGH_SHEET.endpoint.indexOf('?') >= 0 ? '&' : '?');
+    return sheetJsonp(cb=>base + 'action=read&token=' + encodeURIComponent(HIGH_SHEET.token) + '&callback=' + cb);
+  }
+  return sheetJsonp(cb=>'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(HIGH_SHEET.sheetId) +
+    '/gviz/tq?tqx=responseHandler:' + cb + '&sheet=' + encodeURIComponent(HIGH_SHEET.tab));
+}
+function sheetCanonical(row){
+  const src = {};
+  Object.keys(row || {}).forEach(k=>{ src[String(k).trim().toLowerCase()] = row[k]; });
+  const get = (...names)=>{
+    for(const name of names){ const v = src[name]; if(v != null && v !== '') return v; }
+    return '';
+  };
+  return {
+    batch: sheetNumber(get('batch')),
+    timestamp: String(get('timestamp','saved at','date and time') || ''),
+    esd: String(get('esd','sub division','division') || '').toUpperCase(),
+    month: String(get('month') || ''),
+    consumer: String(get('consumer no','consumer no.','consumer number','consumer') || '').trim(),
+    category: String(get('category') || 'UNKNOWN'),
+    connected_load: sheetNumber(get('connected load')),
+    units: sheetNumber(get('unib','units','units billed')),
+    current_demand: sheetNumber(get('current demand')),
+    corrected: sheetNumber(get('corrected current demand','corrected demand','corrected')),
+    bill_type: String(get('bill type') || ''),
+    action: sheetAction(get('action','status')),
+    ratio: sheetNumber(get('ratio')),
+    edited_at: sheetNumber(get('edited at','edited'))
+  };
+}
+function sheetNormalize(payload){
+  let raw = [], batch = 0, updatedAt = '';
+  if(payload && payload.table){
+    const cols = (payload.table.cols || []).map(c=>String((c.label || c.id || '')).trim().toLowerCase());
+    raw = (payload.table.rows || []).map(r=>{
+      const o = {};
+      (r.c || []).forEach((cell, i)=>{
+        if(!cols[i]) return;
+        o[cols[i]] = cell ? (cell.v != null ? cell.v : cell.f) : '';
+      });
+      return o;
+    });
+  } else if(payload && Array.isArray(payload.rows)){
+    raw = payload.rows;
+    batch = sheetNumber(payload.batch);
+    updatedAt = String(payload.updated_at || '');
+  }
+  let rows = raw.map(sheetCanonical).filter(r=>r.esd && r.consumer);
+  if(rows.length){
+    const maxBatch = Math.max.apply(null, rows.map(r=>r.batch || 0));
+    if(maxBatch > 0){
+      rows = rows.filter(r=>(r.batch || 0) === maxBatch);
+      batch = maxBatch;
+    }
+  }
+  if(!rows.length) batch = 0;
+  if(!updatedAt && rows.length) updatedAt = rows[0].timestamp || '';
+  return {rows: rows, batch: batch, updated_at: updatedAt};
+}
+function applySheetRows(parsed){
+  SHEET_ROWS = (parsed && parsed.rows) || [];
+  SHEET_BATCH = (parsed && parsed.batch) || 0;
+  SHEET_UPDATED_AT = (parsed && parsed.updated_at) || (SHEET_ROWS[0] && SHEET_ROWS[0].timestamp) || '';
+  SHEET_READY = true;
+  SHEET_ROWS.forEach(r=>{
+    const key = highKey(r.esd, r.month, r.consumer);
+    const edit = HIGH_EDITS[key] || {};
+    if((edit.ts || 0) > SHEET_BATCH) return; // keep newer unsaved local edit
+    edit.status = r.action || '';
+    if(r.corrected != null && r.corrected !== '') edit.corrected = r.corrected;
+    edit.ts = SHEET_BATCH;
+    if(edit.status || edit.corrected != null) HIGH_EDITS[key] = edit;
+  });
+  saveHighEdits();
+  pullRectifiedDemand();
+  updateSheetStatus();
+}
+function updateSheetStatus(message, isError){
+  if(message !== undefined){ setSheetStatus(message, isError); return; }
+  if(!SHEET_READY){ setSheetStatus(HIGH_SHEET.endpoint ? 'Sheet: not loaded yet' : 'Sheet sync not configured'); return; }
+  if(SHEET_ROWS.length){
+    setSheetStatus('Sheet · ' + SHEET_ROWS.length + ' rows · ' + fmtDateTime(SHEET_UPDATED_AT));
+  } else {
+    setSheetStatus(HIGH_SHEET.endpoint ? 'Sheet is empty — press Refresh & Save.' : 'Sheet sync not configured — saving on this device.');
+  }
+}
+function loadLocalSheet(){
+  try{
+    const saved = JSON.parse(localStorage.getItem(HIGH_SHEET_LOCAL_KEY) || 'null');
+    if(saved && Array.isArray(saved.rows) && saved.rows.length){
+      const parsed = sheetNormalize({rows: saved.rows, batch: saved.batch, updated_at: saved.updated_at});
+      if(parsed.rows.length){ applySheetRows(parsed); return true; }
+    }
+  }catch(e){}
+  return false;
+}
+async function readHighSheet(force, minBatch){
+  const offline = sheetOffline() && !force;
+  if(offline){
+    if(loadLocalSheet()) return {ok:true, batch:SHEET_BATCH};
+    SHEET_READY = true;
+    updateSheetStatus();
+    return {ok:false, batch:0};
+  }
+  try{
+    const parsed = sheetNormalize(await sheetReadRemote());
+    if(parsed.rows.length && (!minBatch || parsed.batch >= minBatch)){
+      applySheetRows(parsed);
+      return {ok:true, batch:parsed.batch};
+    }
+    if(!minBatch && loadLocalSheet()) return {ok:true, batch:SHEET_BATCH};
+    if(minBatch) return {ok:false, batch:parsed.batch};
+    SHEET_READY = true; SHEET_ROWS = []; SHEET_BATCH = 0; SHEET_UPDATED_AT = '';
+    updateSheetStatus();
+    return {ok:false, batch:0};
+  }catch(e){
+    if(!minBatch && loadLocalSheet()) return {ok:true, batch:SHEET_BATCH};
+    SHEET_READY = true;
+    if(force) updateSheetStatus(e.message || String(e), true);
+    return {ok:false, batch:0, error:e};
+  }
+}
+function buildHighSheetRows(batch, timestamp){
+  const out = [];
+  const billing = (DATA && DATA.billing) || {};
+  Object.keys(billing).sort().forEach(esd=>{
+    Object.keys(billing[esd] || {}).sort().forEach(month=>{
+      (((billing[esd][month] || {}).high_units) || []).forEach(c=>{
+        const key = highKey(esd, month, c.consumer);
+        const edit = HIGH_EDITS[key] || {};
+        out.push({
+          batch: batch, timestamp: timestamp, esd: esd, month: month,
+          consumer: String(c.consumer), category: c.category || 'UNKNOWN',
+          connected_load: num(c.connected_load), units: num(c.units),
+          current_demand: num(c.current_demand),
+          corrected: edit.corrected != null ? num(edit.corrected) : num(c.current_demand),
+          bill_type: c.bill_type || '', action: edit.status || '',
+          ratio: num(c.ratio), edited_at: edit.ts || 0
+        });
+      });
+    });
+  });
+  return out;
+}
+function postSheetForm(payload){
+  return new Promise(resolve=>{
+    const frameName = '__edSheetPost' + Date.now();
+    const frame = document.createElement('iframe');
+    frame.name = frameName; frame.style.display = 'none';
+    document.body.appendChild(frame);
+    const form = document.createElement('form');
+    form.method = 'POST'; form.action = HIGH_SHEET.endpoint;
+    form.target = frameName; form.style.display = 'none';
+    const input = document.createElement('input');
+    input.type = 'hidden'; input.name = 'payload'; input.value = JSON.stringify(payload);
+    form.appendChild(input); document.body.appendChild(form);
+    form.submit();
+    setTimeout(()=>{ form.remove(); frame.remove(); resolve(true); }, 2500);
+  });
+}
+function postSheet(payload){
+  return fetch(HIGH_SHEET.endpoint, {
+    method: 'POST', mode: 'no-cors',
+    headers: {'Content-Type': 'text/plain;charset=utf-8'},
+    body: JSON.stringify(payload)
+  }).then(()=>true).catch(()=>postSheetForm(payload));
+}
+async function saveHighSheet(){
+  if(!DATA) throw new Error('Dashboard data is not ready.');
+  const batch = Date.now();
+  const timestamp = new Date(batch).toISOString();
+  const rows = buildHighSheetRows(batch, timestamp);
+  try{ localStorage.setItem(HIGH_SHEET_LOCAL_KEY, JSON.stringify({batch: batch, updated_at: timestamp, rows: rows})); }catch(e){}
+  applySheetRows(sheetNormalize({rows: rows, batch: batch, updated_at: timestamp}));
+  if(!HIGH_SHEET.endpoint || sheetOffline()){
+    setSheetStatus('Saved on this device · ' + rows.length + ' rows · ' + fmtDateTime(timestamp));
+    return {local: true, count: rows.length, batch: batch, updated_at: timestamp};
+  }
+  setSheetStatus('Saving ' + rows.length + ' rows to the Google Sheet…');
+  await postSheet({
+    token: HIGH_SHEET.token, action: 'append', tab: HIGH_SHEET.tab,
+    batch: batch, updated_at: timestamp, rows: rows
+  });
+  return {local: false, count: rows.length, batch: batch, updated_at: timestamp};
+}
+async function syncHighUnits(){
+  if(SHEET_BUSY) return;
+  SHEET_BUSY = true;
+  const buttons = ['#billHighSyncChilapathar','#billHighSyncJonai'].map($).filter(Boolean);
+  const labels = buttons.map(b=>b.textContent);
+  buttons.forEach(b=>{ b.disabled = true; b.textContent = '↻ Saving…'; });
+  try{
+    const saved = await saveHighSheet();
+    if(!saved.local){
+      setSheetStatus('Saved ' + saved.count + ' rows. Reading back from the sheet…');
+      let confirmed = false;
+      for(let attempt = 0; attempt < 8; attempt++){
+        if(attempt) await new Promise(r=>setTimeout(r, 2500));
+        const result = await readHighSheet(true, saved.batch);
+        if(result.ok){ confirmed = true; break; }
+        setSheetStatus('Saved ' + saved.count + ' rows. Waiting for the sheet… (' + (attempt + 1) + '/8)');
+      }
+      if(confirmed){
+        setSheetStatus('Updated · ' + saved.count + ' rows · ' + fmtDateTime(saved.updated_at));
+      } else {
+        setSheetStatus('Saved ' + saved.count + ' rows locally; the sheet read-back is pending.', true);
+      }
+    }
+    renderBilling();
+  }catch(e){
+    console.error(e);
+    setSheetStatus('Sheet update failed: ' + (e.message || e), true);
+    renderBilling();
+  }finally{
+    SHEET_BUSY = false;
+    buttons.forEach((b, i)=>{ b.disabled = false; b.textContent = labels[i] || '↻ Refresh & Save'; });
+  }
+}
+
 function options(el, list, selected){
   el.innerHTML = list.map(o => `<option value="${esc(o.v)}"${String(o.v)===String(selected)?' selected':''}>${esc(o.t)}</option>`).join('');
 }
@@ -907,6 +1208,10 @@ function applyAdmin(){
   b.textContent=S.admin?'🔓 Admin':'🔒 Admin';
   b.classList.toggle('admin-on',!!S.admin);
   if(S.admin) renderSources();
+  const endpointInput=$('#sheetEndpointInput');
+  if(endpointInput) endpointInput.value=HIGH_SHEET.endpoint;
+  updateSheetStatus();
+  if(DATA) renderBilling();
   try { if(window.__EDChrome) window.__EDChrome.setAdmin(!!S.admin); } catch (e) {}
 }
 function openAdmin(){
@@ -1139,7 +1444,21 @@ function renderBilling(){
       esd:esd,month:r.key,consumer:c.consumer,category:c.category||'UNKNOWN',
       connected_load:num(c.connected_load),units:num(c.units),
       current_demand:num(c.current_demand),bill_type:c.bill_type||'',ratio:num(c.ratio)
-    }))).sort((a,b)=>b.ratio-a.ratio||String(a.consumer).localeCompare(String(b.consumer)));
+    })));
+    // Rows that exist only in the Google Sheet (e.g. older months or extra consumers)
+    // are still shown, as long as they match the selected period and ESD.
+    const known=new Set(base.map(r=>highKey(r.esd,r.month,r.consumer)));
+    SHEET_ROWS.forEach(s=>{
+      if(String(s.esd).toUpperCase()!==String(esd).toUpperCase()) return;
+      if(!matchPeriod(s.month,S.billYear,S.billMonth)) return;
+      const key=highKey(esd,s.month,s.consumer);
+      if(known.has(key)) return;
+      known.add(key);
+      base.push({esd:esd,month:s.month,consumer:s.consumer,category:s.category||'UNKNOWN',
+        connected_load:num(s.connected_load),units:num(s.units),
+        current_demand:num(s.current_demand),bill_type:s.bill_type||'',ratio:num(s.ratio)});
+    });
+    base.sort((a,b)=>b.ratio-a.ratio||String(a.consumer).localeCompare(String(b.consumer)));
     $(searchId).value=S[stateKey];
     const q=(S[stateKey]||'').trim().toLowerCase();
     const matched=base.filter(r=>!q||[r.consumer,r.category,r.bill_type]
@@ -1166,18 +1485,23 @@ function renderBilling(){
       const edit=HIGH_EDITS[key]||{};
       const status=edit.status||'';
       const corrected=edit.corrected!=null?num(edit.corrected):r.current_demand;
+      const locked=!!status&&!S.admin;
+      const dis=locked?' disabled':'';
+      const lockTag=locked?'<span class="hu-lock" title="Locked after action — Admin login is required to edit">🔒 Locked</span>':'';
+      const unlock=S.admin&&status
+        ?`<button type="button" class="hu-unlock" data-hu-key="${esc(key)}" title="Admin: clear this action and unlock the row">Unlock</button>`:'';
       const opts=['<option value="">— Select —</option>',
         `<option value="rectified"${status==='rectified'?' selected':''}>Rectified</option>`,
         `<option value="no_change"${status==='no_change'?' selected':''}>Correct / No Change</option>`].join('');
       return `<tr class="hu-row${status?' hu-selected':''}" data-hu-key="${esc(key)}">
-        <td class="l">${esc(r.consumer)}</td>
+        <td class="l">${esc(r.consumer)}${lockTag}</td>
         <td class="l">${esc(r.category)}</td>
         <td>${fmt(r.connected_load,2)}</td>
         <td>${fmt(r.units,0)}</td>
         <td>${fmt(r.current_demand,2)}</td>
-        <td><input class="hu-corrected" type="text" inputmode="decimal" data-hu-key="${esc(key)}" data-hu-table="${esc(tableId)}" data-hu-current="${r.current_demand}" value="${corrected}"></td>
+        <td><input class="hu-corrected" type="text" inputmode="decimal" data-hu-key="${esc(key)}" data-hu-table="${esc(tableId)}" data-hu-current="${r.current_demand}" value="${corrected}"${dis}></td>
         <td class="l">${esc(r.bill_type)}</td>
-        <td class="l"><select class="hu-status" data-hu-key="${esc(key)}" data-hu-current="${r.current_demand}">${opts}</select></td>
+        <td class="l"><select class="hu-status" data-hu-key="${esc(key)}" data-hu-current="${r.current_demand}"${dis}>${opts}</select>${unlock}</td>
       </tr>`;
     }).join('');
     el.innerHTML=`<div class="table-wrap"><table>${head}<tbody>${body}</tbody></table></div>`;
@@ -1553,14 +1877,25 @@ function bind(){
     const sel=e.target && e.target.closest ? e.target.closest('.hu-status') : null;
     if(!sel) return;
     const key=sel.dataset.huKey, status=sel.value, current=num(sel.dataset.huCurrent);
+    const currentEdit=HIGH_EDITS[key];
+    if(currentEdit && currentEdit.status && !S.admin) return; // locked row
     if(!status){
       delete HIGH_EDITS[key];
     } else {
       const edit=HIGH_EDITS[key]||{};
       edit.status=status;
       if(status==='no_change' || edit.corrected==null) edit.corrected=current;
+      edit.ts=Date.now();
       HIGH_EDITS[key]=edit;
     }
+    saveHighEdits();
+    renderBilling();
+  });
+  document.addEventListener('click',e=>{
+    const b=e.target && e.target.closest ? e.target.closest('.hu-unlock') : null;
+    if(!b || !S.admin) return;
+    const key=b.dataset.huKey;
+    if(HIGH_EDITS[key]){ delete HIGH_EDITS[key].status; HIGH_EDITS[key].ts=Date.now(); if(!Object.keys(HIGH_EDITS[key]).length) delete HIGH_EDITS[key]; }
     saveHighEdits();
     renderBilling();
   });
@@ -1568,14 +1903,40 @@ function bind(){
     const inp=e.target && e.target.closest ? e.target.closest('.hu-corrected') : null;
     if(!inp) return;
     const key=inp.dataset.huKey;
+    const existing=HIGH_EDITS[key];
+    if(existing && existing.status && !S.admin) return; // locked row
     const edit=HIGH_EDITS[key]||{status:''};
     const raw=String(inp.value||'').replace(/[^0-9.\-]/g,'');
     edit.corrected=raw===''?null:Number(raw);
+    edit.ts=Date.now();
     HIGH_EDITS[key]=edit;
     saveHighEdits();
     const t=TABLES[inp.dataset.huTable];
     if(t){ const row=(t.rows||[]).find(r=>r._key===key); if(row) row.corrected=fmt(edit.corrected,2); }
   });
+  ['#billHighSyncChilapathar','#billHighSyncJonai'].forEach(id=>{
+    const b=$(id); if(b) b.onclick=syncHighUnits;
+  });
+  const endpointInput=$('#sheetEndpointInput');
+  if(endpointInput){
+    endpointInput.value=HIGH_SHEET.endpoint;
+    const saveEndpoint=()=>{
+      const value=String(endpointInput.value||'').trim();
+      HIGH_SHEET.endpoint=value;
+      try{ value?localStorage.setItem('edSheetEndpoint',value):localStorage.removeItem('edSheetEndpoint'); }catch(e){}
+      setSheetStatus(value?'Sheet URL saved. Press “Test & Load”.':'Sheet URL cleared — data is saved on this device only.');
+      return value;
+    };
+    $('#sheetEndpointSave').onclick=saveEndpoint;
+    $('#sheetEndpointTest').onclick=async()=>{
+      const value=saveEndpoint();
+      if(!value){ updateSheetStatus(); return; }
+      setSheetStatus('Reading the Google Sheet…');
+      const res=await readHighSheet(true, 0);
+      if(res.ok){ renderBilling(); setSheetStatus('Sheet connected · ' + SHEET_ROWS.length + ' rows · ' + fmtDateTime(SHEET_UPDATED_AT)); }
+      else if(!res.error){ setSheetStatus('Connected, but the UPDATED DATA tab is empty — press “↻ Refresh & Save”.'); }
+    };
+  }
   $('#viewToggleBtn').onclick=()=>{ mobileView=!mobileView; applyView(); };
   $('#dailyCurrentBtn').onclick=()=>{
     if(!DATA) return;
@@ -1626,6 +1987,10 @@ async function load(){
   $('#statusText').textContent='LIVE'; $('#statusDot').classList.remove('warn');
   renderAll();
   if(S.admin) renderSources();
+  if(!SHEET_READ_STARTED){
+    SHEET_READ_STARTED=true;
+    readHighSheet(false, 0).then(res=>{ if(res.ok) renderBilling(); });
+  }
 }
 bind();
 applyAdmin();

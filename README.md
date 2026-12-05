@@ -9,6 +9,7 @@ it does not need the Flask dashboard on port 8766.
 - `backend.py` — Drive/Sheet discovery and parsing (Flask removed)
 - `index.html` — the existing dashboard UI, embedded with data injected
 - `progress_shim.js` — shared fetch-progress bar injected into the embedded UI
+- `apps_script/` — bound Google Apps Script that writes the high-units table to the `UPDATED DATA` tab
 - `dashboard_snapshot.json.gz` — compressed prebuilt data snapshot (~1.7 MB); app loads from this instantly
 - `requirements.txt` — Python dependencies
 - `cache/` — created automatically on a live refresh; not committed to GitHub
@@ -68,7 +69,7 @@ minutes, keeping the existing data if Google is unreachable.
 ## Behaviour
 
 - Four tabs: Daily, Revenue, Billing, Outstanding.
-- Billing → separate **PROBABLE HIGH UNITS BILLED — CHILAPATHAR** and **PROBABLE HIGH UNITS BILLED — JONAI** sections. Each lists Consumer No, Category, Connected Load, UNIB, Current Demand, Corrected Current Demand and Bill Type for rows where `UNIB ÷ Connected Load ≥ 300`, `Current Demand ≥ 3000`, `Bill Type = NOR` and `No. LOf Days ≤ 31`. Both follow the Year/Month filters and have their own search plus CSV export. Rows can be tagged **Rectified** or **Correct / No Change**, which highlights them light green. The corrected demand is editable and, for Rectified rows, is refreshed from the latest Google Drive workbook on each refresh.
+- Billing → separate **PROBABLE HIGH UNITS BILLED — CHILAPATHAR** and **PROBABLE HIGH UNITS BILLED — JONAI** sections. Each lists Consumer No, Category, Connected Load, UNIB, Current Demand, Corrected Current Demand and Bill Type for rows where `UNIB ÷ Connected Load ≥ 300`, `Current Demand ≥ 3000`, `Bill Type = NOR` and `No. LOf Days ≤ 31`. Both follow the Year/Month filters and have their own search plus CSV export. Rows can be tagged **Rectified** or **Correct / No Change**, which highlights them light green. Once an action is chosen the row is locked; only Admin login can edit it again (Admin also gets an **Unlock** button). The corrected demand is editable and, for Rectified rows, is refreshed from the latest Google Drive workbook on each refresh.
 - Outstanding → Consumer-wise no-payment details shows **Phone No** immediately after Consumer Name (from the source `Mobile No` column); search and CSV include it.
 - Daily has independent ED and NLEC date checkbox dropdowns; latest date is selected by default.
 - NLEC falls back to the latest date when no dates are checked.
@@ -82,3 +83,29 @@ minutes, keeping the existing data if Google is unreachable.
 - Only the active tab is rendered and long tables are paged at 250 rows with a **Show more** button; CSV export still contains all rows.
 
 The UI is embedded in a scrollable Streamlit component; use the sidebar slider to adjust its height.
+
+## High-units Google Sheet sync
+
+The high-units sections have a **↻ Refresh & Save** button. It rebuilds the
+high-units table from the current dashboard data, appends the full table (with
+batch, date and time) to the **UPDATED DATA** tab of
+<https://docs.google.com/spreadsheets/d/1psJSCY8pRN1XI3gzrgKYnYomYrqZ3qjPGjRRsdxruZc>,
+then reads the newest batch back and renders exactly what the sheet returned.
+
+Google Sheets cannot be written anonymously, so writes go through a small bound
+Apps Script web app (no credentials are shipped in the dashboard or APK):
+
+1. Open the spreadsheet → **Extensions → Apps Script**.
+2. Replace `Code.gs` with `apps_script/Code.gs` and `appsscript.json` with
+   `apps_script/appsscript.json`.
+3. Run `setup` once and approve the permissions.
+4. **Deploy → New deployment → Web app**: *Execute as* **Me**, *Who has access*
+   **Anyone**. Copy the `/exec` URL.
+5. In the dashboard: **Admin login → Google Sheet sync**, paste the `/exec` URL
+   and press **Save URL**, then **Test & Load**.
+
+Every press of **↻ Refresh & Save** appends a new timestamped batch; the
+dashboard reads only the newest batch, so earlier batches stay in the tab as a
+permanent history. Without a URL — or in the offline APK, which has no
+`INTERNET` permission — the button saves the same snapshot in `localStorage`
+on the device instead, and rows saved earlier are still displayed.
