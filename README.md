@@ -69,7 +69,7 @@ minutes, keeping the existing data if Google is unreachable.
 ## Behaviour
 
 - Four tabs: Daily, Revenue, Billing, Outstanding.
-- Billing → separate **PROBABLE HIGH UNITS BILLED — CHILAPATHAR** and **PROBABLE HIGH UNITS BILLED — JONAI** sections. Each lists Consumer No, Category, Connected Load, UNIB, Current Demand, Corrected Current Demand and Bill Type for rows where `UNIB ÷ Connected Load ≥ 300`, `Current Demand ≥ 3000`, `Bill Type = NOR` and `No. LOf Days ≤ 31`. Both follow the Year/Month filters and have their own search plus CSV export. Rows can be tagged **Rectified** or **Correct / No Change**, which highlights them light green. Once an action is chosen the row is locked; only Admin login can edit it again (Admin also gets an **Unlock** button). The corrected demand is editable and, for Rectified rows, is refreshed from the latest Google Drive workbook on each refresh.
+- Billing → separate **PROBABLE HIGH UNITS BILLED — CHILAPATHAR** and **PROBABLE HIGH UNITS BILLED — JONAI** sections. The default rule is `UNIB ÷ Connected Load ≥ 300`, `Current Demand ≥ 3000`, `Bill Type = NOR` and `No. LOf Days ≤ 31`. After Admin login, the **⚙ High-units rule conditions** panel appears at the **top of the Billing tab** (above *Billing quality snapshot*) and can change these thresholds and recalculate both tables; **Reset default** restores the standard rule. The Admin area at the bottom also has **⚙ High-units rule conditions → Edit in Billing →**, which jumps straight to the panel. The editable candidate pool covers `UNIB ÷ Connected Load ≥ 100` and `Current Demand ≥ 1000`, so lower values need a fresh Drive read to add new rows. Each table lists Consumer No, Category, Connected Load, UNIB, Current Demand, Corrected Current Demand and Bill Type. Both follow the Year/Month filters and have their own search plus CSV export. Rows can be tagged **Rectified** or **Correct / No Change**, which highlights them light green. Once an action is chosen the row is locked; only Admin login can edit it again (Admin also gets an **Unlock** button). The corrected demand is editable and, for Rectified rows, is refreshed from the latest Google Drive workbook on each refresh.
 - Outstanding → Consumer-wise no-payment details shows **Phone No** immediately after Consumer Name (from the source `Mobile No` column); search and CSV include it.
 - Daily has independent ED and NLEC date checkbox dropdowns; latest date is selected by default.
 - NLEC falls back to the latest date when no dates are checked.
@@ -81,14 +81,16 @@ minutes, keeping the existing data if Google is unreachable.
 - **Upload `dashboard_snapshot.json.gz` to GitHub along with the source files.** If you omit it, the app still works but the first load will be slow while it pulls from Google.
 - The embedded payload is gzip-compressed before being base64-encoded into the component (about **2.6 MB** in the HTML instead of 24.8 MB of raw JSON). It is decompressed in the browser with `DecompressionStream`; use a current Chrome/Edge/Firefox/Safari.
 - Only the active tab is rendered and long tables are paged at 250 rows with a **Show more** button; CSV export still contains all rows.
+- **Missing High-units rule conditions panel?** It is Admin-only and lives at the top of the **Billing** tab. Log in until the header shows **🔓 Admin**, open Billing, and scroll to the top above *Billing quality snapshot*. The Admin area at the bottom links to it with **Edit in Billing →**. If it is still absent, you are on an older cached page or older APK: hard-refresh (Ctrl+F5 / clear site data) or install the latest APK. The Flask server now sends `Cache-Control: no-store` for the dashboard HTML so updates are picked up immediately.
 
 The UI is embedded in a scrollable Streamlit component; use the sidebar slider to adjust its height.
 
 ## High-units Google Sheet sync
 
 The high-units sections have a **↻ Refresh & Save** button. It rebuilds the
-high-units table from the current dashboard data, appends the full table (with
-batch, date and time) to the **UPDATED DATA** tab of
+high-units table from the current dashboard data, writes the current
+per-division table to the **CHILAPATHAR** and **JONAI** tabs, appends the full
+table (with batch, date and time) to the **UPDATED DATA** tab of
 <https://docs.google.com/spreadsheets/d/1psJSCY8pRN1XI3gzrgKYnYomYrqZ3qjPGjRRsdxruZc>,
 then reads the newest batch back and renders exactly what the sheet returned.
 
@@ -96,13 +98,23 @@ Google Sheets cannot be written anonymously, so writes go through a small bound
 Apps Script web app (no credentials are shipped in the dashboard or APK):
 
 1. Open the spreadsheet → **Extensions → Apps Script**.
-2. Replace `Code.gs` with `apps_script/Code.gs` and `appsscript.json` with
-   `apps_script/appsscript.json`.
-3. Run `setup` once and approve the permissions.
+2. Replace `Code.gs` with `apps_script/Code.gs` (JavaScript only) and, if you
+   use the manifest, put `apps_script/appsscript.json` in the separate
+   `appsscript.json` file — never inside `Code.gs`.
+3. Run `setup` once and approve the permissions. All three tabs must then show
+   a header row (`CHILAPATHAR`, `JONAI`, `UPDATED DATA`).
 4. **Deploy → New deployment → Web app**: *Execute as* **Me**, *Who has access*
-   **Anyone**. Copy the `/exec` URL.
-5. In the dashboard: **Admin login → Google Sheet sync**, paste the `/exec` URL
+   **Anyone**. Copy the `/exec` URL (not `/dev`).
+5. If you changed the code after an earlier deployment: **Manage deployments →
+   edit (pencil) → Version: New version → Deploy**. Saving the file alone does
+   not update an existing `/exec` URL.
+6. In the dashboard: **Admin login → Google Sheet sync**, paste the `/exec` URL
    and press **Save URL**, then **Test & Load**.
+7. Open Billing → **↻ Refresh & Save**. The status must read
+   `Updated · 1169 rows · <date/time>`; only then has the sheet been written.
+   If it says `Saved on this device`, the URL is not set in that browser. If it
+   says `read-back pending`, the POST did not reach the script (wrong URL,
+   `/dev` URL, or access not set to **Anyone**).
 
 Every press of **↻ Refresh & Save** appends a new timestamped batch; the
 dashboard reads only the newest batch, so earlier batches stay in the tab as a

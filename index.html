@@ -42,6 +42,12 @@ button,select{font-family:inherit}
 #adminBtn.admin-on{background:linear-gradient(135deg,#25b7a5,#1b6fb0);border-color:transparent}
 .admin-only{display:none!important}
 body.admin .admin-only{display:block!important}
+.section.hc-panel{background:linear-gradient(160deg,#fff9e8,#fffdf6);border-color:#ecd9a6;box-shadow:0 1px 2px rgba(152,110,20,.10)}
+.section.hc-panel.hc-flash{outline:3px solid #e0a800;outline-offset:2px}
+.section.hc-panel .section-head h2{color:#8a6414}
+.section.hc-panel .hc-field{color:#6b551d}
+.section.hc-panel .hc-field input{border-color:#e6d4a8}
+body.mobile-view .section.hc-panel{padding:10px}
 #adminSection{padding:0 26px 14px}
 .modal{position:fixed;inset:0;background:rgba(8,20,38,.62);display:none;align-items:center;justify-content:center;z-index:100;padding:20px}
 .modal.open{display:flex}
@@ -90,6 +96,12 @@ body.admin .admin-only{display:block!important}
 .hu-unlock:hover{background:#dcefdf}
 .hu-sheet-status{font-size:11px;color:#8f2f2f;margin:2px 0 6px}
 .hu-sync{white-space:nowrap}
+.hu-rule{font-size:11px;color:#8f2f2f;margin:0 0 6px}
+.hc-field{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:600;color:#4a5568}
+.hc-field input{padding:6px 8px;border:1px solid var(--border);border-radius:7px;font-size:12px;background:#fff;color:var(--text);outline:none}
+.hc-field input[type=number]{width:92px;text-align:right}
+.hc-field input#hcBill{width:120px;text-transform:uppercase}
+.hc-field input:focus{border-color:var(--cyan);box-shadow:0 0 0 2px rgba(42,168,200,.14)}
 tbody tr.hu-selected{background:#e7f7eb}
 tbody tr.hu-selected:hover{background:#dcf2e3}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
@@ -481,6 +493,22 @@ body.mobile-view .modal-card{padding:18px}
         <div class="ctl"><label>Month</label><select id="billMonth"></select></div>
         <div class="note admin-only">Source: <b>BILLING REPORT</b> folder (CHILAPATHAR / JONAI). Units from <b>UNIB</b>, billing mode from <b>Updated By</b>.</div>
       </div>
+      <div class="section admin-only hc-panel" id="highConditionsSection">
+        <div class="section-head">
+          <h2>⚙ High-units rule conditions</h2>
+          <div class="filters">
+            <button class="export" id="hcReset" type="button" title="Restore the default 300 / 3000 / NOR / 31 rule">Reset default</button>
+            <button class="export" id="hcApply" type="button">Apply conditions</button>
+          </div>
+        </div>
+        <div class="filters" style="flex-wrap:wrap;gap:12px">
+          <label class="hc-field">UNIB ÷ Connected Load ≥ <input id="hcRatio" type="number" min="100" step="10" value="300"></label>
+          <label class="hc-field">Current Demand ≥ <input id="hcDemand" type="number" min="1000" step="100" value="3000"></label>
+          <label class="hc-field">Bill Type <input id="hcBill" type="text" maxlength="12" placeholder="NOR / blank = any" value="NOR"></label>
+          <label class="hc-field">No. LOf Days ≤ <input id="hcDays" type="number" min="0" max="31" step="1" value="31"></label>
+        </div>
+        <div class="hint" id="hcHint" style="margin-top:8px"></div>
+      </div>
       <div class="section"><div class="section-head"><h2>Billing quality snapshot</h2><span class="hint" id="billHint"></span></div><div class="kpis" id="billKpis"></div></div>
       <div class="grid2">
         <div class="section"><div class="section-head"><h2>eSuvidha Billing %</h2></div><div id="billEsChart"></div></div>
@@ -496,6 +524,7 @@ body.mobile-view .modal-card{padding:18px}
           </div>
         </div>
         <div class="hint hu-sheet-status" id="billHighSheetStatusChilapathar"></div>
+        <div class="hint hu-rule" id="billHighRuleChilapathar"></div>
         <div id="billHighTableChilapathar"></div>
       </div>
       <div class="section high-units">
@@ -508,6 +537,7 @@ body.mobile-view .modal-card{padding:18px}
           </div>
         </div>
         <div class="hint hu-sheet-status" id="billHighSheetStatusJonai"></div>
+        <div class="hint hu-rule" id="billHighRuleJonai"></div>
         <div id="billHighTableJonai"></div>
       </div>
       <div class="section"><div class="section-head"><h2>Category-wise 0 units &amp; less than 10 units billed</h2><button class="export" data-export="billUnitsTable">Export CSV</button></div><div id="billUnitsTable"></div></div>
@@ -623,6 +653,13 @@ body.mobile-view .modal-card{padding:18px}
   </main>
 
   <section class="admin-only" id="adminSection">
+    <div class="section hc-panel">
+      <div class="section-head">
+        <h2>⚙ High-units rule conditions</h2>
+        <div class="filters"><button class="export" id="adminHcLink" type="button">Edit in Billing →</button></div>
+      </div>
+      <p class="hint">Thresholds for the <b>PROBABLE HIGH UNITS BILLED</b> tables. They are editable at the top of the <b>Billing</b> tab; changes recalculate both tables immediately.</p>
+    </div>
     <div class="section">
       <div class="section-head"><h2>Sources &amp; References</h2><button class="export" data-export="sourceTable">Export CSV</button></div>
       <div id="sourceTable"></div>
@@ -633,7 +670,7 @@ body.mobile-view .modal-card{padding:18px}
     </div>
     <div class="section">
       <div class="section-head"><h2>Google Sheet sync — high units</h2></div>
-      <p class="hint">Deploy the included Apps Script as a Web App (access: Anyone), then paste its <b>/exec</b> URL here. The high-units table is appended to the <b>UPDATED DATA</b> tab with date and time on every Refresh.</p>
+      <p class="hint">Deploy the included Apps Script as a Web App (access: Anyone), then paste its <b>/exec</b> URL here. <b>↻ Refresh &amp; Save</b> writes the calculated table to the <b>CHILAPATHAR</b> and <b>JONAI</b> tabs and appends every refresh to <b>UPDATED DATA</b> with date and time.</p>
       <div class="filters">
         <input id="sheetEndpointInput" type="url" placeholder="https://script.google.com/macros/s/…/exec" style="min-width:420px">
         <button class="export" id="sheetEndpointSave" type="button">Save URL</button>
@@ -665,8 +702,8 @@ body.mobile-view .modal-card{padding:18px}
     Billing exception rows are consumers with UNIB &lt; 10, with checkboxes for 0 units, &lt;10 units,
     defective + 0 units and defective + &lt;10 units, plus ESD, Category, Billing status and
     Metering status checkboxes.
-    PROBABLE HIGH UNITS BILLED = UNIB ÷ Connected Load ≥ 300 AND Current Demand ≥ 3000 AND
-    Bill Type = NOR AND No. LOf Days ≤ 31.
+    Default PROBABLE HIGH UNITS BILLED = UNIB ÷ Connected Load ≥ 300 AND Current Demand ≥ 3000 AND
+    Bill Type = NOR AND No. LOf Days ≤ 31. Admin login can change these thresholds in Billing.
     No-payment buckets = full calendar months from Last Payment Date to the selected as-on date (≥3, ≥6, &gt;12).
     The consumer table uses the same as-on date; its Payment Age filter covers ≥2 / ≥3 / ≥5 / ≥6 / &gt;12 months,
     ESD, feeder, category, connection and meter, plus an outstanding-amount floor (equal to or greater than).
@@ -781,7 +818,7 @@ const FORMULA_ROWS = [
   {tab:'Billing',metric:'Billing status',source:SRC_BILL,formula:'Source column Billing Status, displayed as provided.'},
   {tab:'Billing',metric:'Metering status',source:SRC_BILL,formula:'Source column Metering Status, displayed as provided.'},
   {tab:'Billing',metric:'Units billed',source:SRC_BILL,formula:'Source field UNIB, displayed per consumer row.'},
-  {tab:'Billing',metric:'PROBABLE HIGH UNITS BILLED',source:SRC_BILL,formula:'UNIB ÷ Connected Load ≥ 300 AND Current Demand ≥ 3000 AND Bill Type = NOR AND No. LOf Days ≤ 31.'},
+  {tab:'Billing',metric:'PROBABLE HIGH UNITS BILLED',source:SRC_BILL,formula:'Default: UNIB ÷ Connected Load ≥ 300 AND Current Demand ≥ 3000 AND Bill Type = NOR AND No. LOf Days ≤ 31. Admin can edit these thresholds in the Billing high-units conditions panel.'},
   {tab:'Billing',metric:'Connected Load / Current Demand / Bill Type',source:SRC_BILL,formula:'Source columns Connected Load, Current Demand and Bill Type, displayed for each probable high-units consumer.'},
   {tab:'Billing',metric:'Issues',source:SRC_BILL,formula:'Derived tags: 0 units billed; Less than 10 units billed; Defective meters · 0 units; Defective meters · <10 units.'},
   {tab:'Billing',metric:'Consumer exception rows',source:SRC_BILL,formula:'Rows with UNIB < 10, filtered by issue, ESD, category, billing status and metering status.'},
@@ -852,6 +889,47 @@ try { HIGH_EDITS = JSON.parse(localStorage.getItem(HIGH_EDITS_KEY) || '{}') || {
 const saveHighEdits = () => { try { localStorage.setItem(HIGH_EDITS_KEY, JSON.stringify(HIGH_EDITS)); } catch (e) {} };
 const highKey = (esd, month, consumer) => esd + '|' + month + '|' + String(consumer);
 const HIGH_STATUS_LABEL = {rectified:'Rectified', no_change:'Correct / No Change'};
+
+// ---- Admin-editable high-units rule conditions -----------------------------
+const HIGH_COND_KEY = 'edHighConditions';
+const HIGH_COND_DEFAULT = {ratio:300, demand:3000, days:31, bill:'NOR'};
+const HIGH_COND_MIN = {ratio:100, demand:1000}; // data pool floor (see high_pool)
+function loadHighConditions(){
+  const out = Object.assign({}, HIGH_COND_DEFAULT);
+  try{
+    const saved = JSON.parse(localStorage.getItem(HIGH_COND_KEY) || 'null');
+    if(saved){
+      out.ratio = Math.max(HIGH_COND_MIN.ratio, num(saved.ratio) || HIGH_COND_DEFAULT.ratio);
+      out.demand = Math.max(HIGH_COND_MIN.demand, num(saved.demand) || HIGH_COND_DEFAULT.demand);
+      out.days = Math.min(31, Math.max(0, saved.days === 0 ? 0 : (num(saved.days) || HIGH_COND_DEFAULT.days)));
+      const bill = String(saved.bill == null ? HIGH_COND_DEFAULT.bill : saved.bill).trim().toUpperCase();
+      out.bill = (bill === '*' || bill === 'ANY') ? '' : bill;
+    }
+  }catch(e){}
+  return out;
+}
+let HIGH_COND = loadHighConditions();
+const saveHighConditions = () => { try{ localStorage.setItem(HIGH_COND_KEY, JSON.stringify(HIGH_COND)); }catch(e){} };
+function highConditionMatch(row){
+  const cl = num(row.connected_load);
+  const ratio = row.ratio != null ? num(row.ratio) : (cl > 0 ? num(row.units) / cl : 0);
+  const days = row.days != null ? num(row.days) : 31;
+  const bill = String(row.bill_type || '').toUpperCase();
+  return ratio >= HIGH_COND.ratio &&
+    num(row.current_demand) >= HIGH_COND.demand &&
+    days <= HIGH_COND.days &&
+    (!HIGH_COND.bill || bill === HIGH_COND.bill);
+}
+function highCandidates(rec){
+  const pool = (rec && rec.high_pool) || [];
+  return pool.length ? pool : ((rec && rec.high_units) || []);
+}
+function highConditionLabel(){
+  return 'UNIB ÷ Connected Load ≥ ' + HIGH_COND.ratio +
+    ' · Current Demand ≥ ' + HIGH_COND.demand +
+    ' · Bill Type ' + (HIGH_COND.bill || 'any') +
+    ' · No. LOf Days ≤ ' + HIGH_COND.days;
+}
 function pullRectifiedDemand(){
   if(!DATA || !DATA.billing) return;
   let changed = false;
@@ -861,7 +939,7 @@ function pullRectifiedDemand(){
     const parts = key.split('|');
     const esd = parts[0], month = parts[1], consumer = parts.slice(2).join('|');
     const rec = DATA.billing[esd] && DATA.billing[esd][month];
-    const row = ((rec && rec.high_units) || []).find(c => String(c.consumer) === consumer);
+    const row = highCandidates(rec).find(c => String(c.consumer) === consumer);
     if(row){
       const v = num(row.current_demand);
       if(edit.corrected !== v){ edit.corrected = v; changed = true; }
@@ -1042,7 +1120,7 @@ function buildHighSheetRows(batch, timestamp){
   const billing = (DATA && DATA.billing) || {};
   Object.keys(billing).sort().forEach(esd=>{
     Object.keys(billing[esd] || {}).sort().forEach(month=>{
-      (((billing[esd][month] || {}).high_units) || []).forEach(c=>{
+      highCandidates(billing[esd][month]).filter(highConditionMatch).forEach(c=>{
         const key = highKey(esd, month, c.consumer);
         const edit = HIGH_EDITS[key] || {};
         out.push({
@@ -1440,17 +1518,20 @@ function renderBilling(){
     {key:'bill_type',label:'Bill Type',l:true},{key:'action',label:'Action',l:true}
   ];
   const renderHigh=(esd,tableId,searchId,stateKey)=>{
-    const base=billRows(esd,S.billYear,S.billMonth).flatMap(r=>(r.high_units||[]).map(c=>({
-      esd:esd,month:r.key,consumer:c.consumer,category:c.category||'UNKNOWN',
-      connected_load:num(c.connected_load),units:num(c.units),
-      current_demand:num(c.current_demand),bill_type:c.bill_type||'',ratio:num(c.ratio)
-    })));
+    const base=billRows(esd,S.billYear,S.billMonth).flatMap(r=>
+      highCandidates(r).filter(highConditionMatch).map(c=>({
+        esd:esd,month:r.key,consumer:c.consumer,category:c.category||'UNKNOWN',
+        connected_load:num(c.connected_load),units:num(c.units),
+        current_demand:num(c.current_demand),bill_type:c.bill_type||'',ratio:num(c.ratio),
+        days:c.days
+      })));
     // Rows that exist only in the Google Sheet (e.g. older months or extra consumers)
     // are still shown, as long as they match the selected period and ESD.
     const known=new Set(base.map(r=>highKey(r.esd,r.month,r.consumer)));
     SHEET_ROWS.forEach(s=>{
       if(String(s.esd).toUpperCase()!==String(esd).toUpperCase()) return;
       if(!matchPeriod(s.month,S.billYear,S.billMonth)) return;
+      if(!highConditionMatch(s)) return;
       const key=highKey(esd,s.month,s.consumer);
       if(known.has(key)) return;
       known.add(key);
@@ -1510,6 +1591,10 @@ function renderBilling(){
     '#billHighSearchChilapathar','billHighSearchChilapathar');
   renderHigh('JONAI','billHighTableJonai',
     '#billHighSearchJonai','billHighSearchJonai');
+  const ruleLabel='Rule: '+highConditionLabel();
+  ['billHighRuleChilapathar','billHighRuleJonai'].forEach(id=>{
+    const el=document.getElementById(id); if(el) el.textContent=ruleLabel;
+  });
 
   const baseIssueRows=rows.flatMap(r=>(r.consumers||[]).map(c=>({
     esd:esdTitle(c.esd||r.esd),month:monthLabel(r.key),consumer:c.consumer,name:c.name,
@@ -1917,6 +2002,43 @@ function bind(){
   ['#billHighSyncChilapathar','#billHighSyncJonai'].forEach(id=>{
     const b=$(id); if(b) b.onclick=syncHighUnits;
   });
+  const hcApply=$('#hcApply');
+  if(hcApply){
+    const syncHighConditionInputs=()=>{
+      const set=(id,value)=>{ const el=$(id); if(el) el.value=value; };
+      set('#hcRatio',HIGH_COND.ratio);
+      set('#hcDemand',HIGH_COND.demand);
+      set('#hcBill',HIGH_COND.bill);
+      set('#hcDays',HIGH_COND.days);
+      const hint=$('#hcHint');
+      if(hint) hint.textContent='Applied: '+highConditionLabel()+
+        '. The candidate pool covers UNIB ÷ Connected Load ≥ '+HIGH_COND_MIN.ratio+
+        ' and Current Demand ≥ '+HIGH_COND_MIN.demand+
+        ' (No. LOf Days ≤ 31). Lower values need a fresh Drive read; raise the values to tighten this list.';
+    };
+    syncHighConditionInputs();
+    hcApply.onclick=()=>{
+      const ratio=Math.max(HIGH_COND_MIN.ratio,Number($('#hcRatio').value)||HIGH_COND_DEFAULT.ratio);
+      const demand=Math.max(HIGH_COND_MIN.demand,Number($('#hcDemand').value)||HIGH_COND_DEFAULT.demand);
+      const days=Math.min(31,Math.max(0,Number($('#hcDays').value)));
+      let bill=String($('#hcBill').value||'').trim().toUpperCase();
+      if(bill==='*'||bill==='ANY') bill='';
+      HIGH_COND={ratio:ratio,demand:demand,days:days,bill:bill};
+      saveHighConditions();
+      syncHighConditionInputs();
+      renderBilling();
+      setSheetStatus('Conditions applied · '+highConditionLabel());
+    };
+    const hcReset=$('#hcReset');
+    if(hcReset) hcReset.onclick=()=>{
+      HIGH_COND={ratio:HIGH_COND_DEFAULT.ratio,demand:HIGH_COND_DEFAULT.demand,
+        days:HIGH_COND_DEFAULT.days,bill:HIGH_COND_DEFAULT.bill};
+      saveHighConditions();
+      syncHighConditionInputs();
+      renderBilling();
+      setSheetStatus('Conditions reset to default.');
+    };
+  }
   const endpointInput=$('#sheetEndpointInput');
   if(endpointInput){
     endpointInput.value=HIGH_SHEET.endpoint;
@@ -1956,6 +2078,16 @@ function bind(){
   };
   $('#adminLogin').onclick=loginAdmin;
   $('#adminCancel').onclick=closeAdmin;
+  const adminHcLink=$('#adminHcLink');
+  if(adminHcLink) adminHcLink.onclick=()=>{
+    setTab('billing');
+    const el=$('#highConditionsSection');
+    if(el){
+      el.scrollIntoView({behavior:'smooth',block:'center'});
+      el.classList.add('hc-flash');
+      setTimeout(()=>el.classList.remove('hc-flash'),1800);
+    }
+  };
   $('#adminPassword').addEventListener('keydown',e=>{
     if(e.key==='Enter') loginAdmin();
     if(e.key==='Escape') closeAdmin();

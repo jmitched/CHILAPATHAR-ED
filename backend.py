@@ -58,7 +58,7 @@ SHEET_GID = "1244298181"  # AT&C Loss tab in the user's link
 ESDS = ("CHILAPATHAR", "JONAI")
 ESD_SHEET_NAMES = {"CHILAPATHAR": "Chilapathar ESD", "JONAI": "Jonai ESD"}
 AUTO_REFRESH_SECONDS = 15 * 60
-PARSE_CACHE_VERSION = 3
+PARSE_CACHE_VERSION = 4
 UA = {"User-Agent": "Mozilla/5.0 (compatible; ESD-Tabbed-Dashboard/1.0)"}
 
 MONTHS = {
@@ -817,6 +817,9 @@ def parse_billing_report(local, name, esd):
     total = esuvidha = defective_zero = defective_lt10 = 0
     consumers = []
     high_units = []
+    # Wider candidate set so Admin-editable high-units thresholds can add rows
+    # below the statutory default (300 / 3000) without re-reading Drive.
+    high_pool = []
     for row in rows[1:]:
         if not (clean(g(row, "Consumer No")) or clean(g(row, "Consumer Name"))):
             continue
@@ -848,8 +851,23 @@ def parse_billing_report(local, name, esd):
         current_demand = optional_num(g(row, "Current Demand"))
         bill_type = clean(g(row, "Bill Type"))
         bill_days = optional_num(g(row, "No. LOf Days"))
-        if (connected_load and connected_load > 0
-                and units / connected_load >= 300
+        ratio = (units / connected_load) if connected_load and connected_load > 0 else None
+        if (ratio is not None and current_demand is not None
+                and bill_days is not None and bill_days <= 31
+                and ratio >= 100 and current_demand >= 1000):
+            high_pool.append({
+                "esd": esd, "month": key,
+                "consumer": clean(g(row, "Consumer No")),
+                "category": cat,
+                "connected_load": round(connected_load, 2),
+                "units": units,
+                "current_demand": round(current_demand, 2),
+                "bill_type": bill_type,
+                "days": bill_days,
+                "ratio": round(ratio, 1),
+            })
+        if (ratio is not None
+                and ratio >= 300
                 and current_demand is not None and current_demand >= 3000
                 and bill_type.upper() == "NOR"
                 and bill_days is not None and bill_days <= 31):
@@ -892,6 +910,7 @@ def parse_billing_report(local, name, esd):
         "totals": totals,
         "consumers": consumers,
         "high_units": high_units,
+        "high_pool": high_pool,
     }
 
 
