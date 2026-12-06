@@ -493,6 +493,11 @@ body.mobile-view .modal-card{padding:18px}
         <div class="ctl"><label>Month</label><select id="billMonth"></select></div>
         <div class="note admin-only">Source: <b>BILLING REPORT</b> folder (CHILAPATHAR / JONAI). Units from <b>UNIB</b>, billing mode from <b>Updated By</b>.</div>
       </div>
+      <div class="section"><div class="section-head"><h2>Billing quality snapshot</h2><span class="hint" id="billHint"></span></div><div class="kpis" id="billKpis"></div></div>
+      <div class="grid2">
+        <div class="section"><div class="section-head"><h2>eSuvidha Billing %</h2></div><div id="billEsChart"></div></div>
+        <div class="section"><div class="section-head"><h2>Category-wise 0 units billed</h2></div><div id="billZeroChart"></div></div>
+      </div>
       <div class="section admin-only hc-panel" id="highConditionsSection">
         <div class="section-head">
           <h2>⚙ High-units rule conditions</h2>
@@ -508,11 +513,6 @@ body.mobile-view .modal-card{padding:18px}
           <label class="hc-field">No. LOf Days ≤ <input id="hcDays" type="number" min="0" max="31" step="1" value="31"></label>
         </div>
         <div class="hint" id="hcHint" style="margin-top:8px"></div>
-      </div>
-      <div class="section"><div class="section-head"><h2>Billing quality snapshot</h2><span class="hint" id="billHint"></span></div><div class="kpis" id="billKpis"></div></div>
-      <div class="grid2">
-        <div class="section"><div class="section-head"><h2>eSuvidha Billing %</h2></div><div id="billEsChart"></div></div>
-        <div class="section"><div class="section-head"><h2>Category-wise 0 units billed</h2></div><div id="billZeroChart"></div></div>
       </div>
       <div class="section high-units">
         <div class="section-head">
