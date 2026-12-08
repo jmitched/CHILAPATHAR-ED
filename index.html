@@ -2035,37 +2035,43 @@ function pendingSheetXml(name, headers, rows){
 }
 function exportPendingXls(){
   if(!pendingPasswordOk()){ setPendingStatus("Password required before export.", true); return; }
-  const rows=normalizePendingRows();
-  if(!rows.length){ setPendingStatus("No data to export.", true); return; }
-  const headers=pendingHeaders(rows);
-  rows.sort((a,b)=>{
-    const sa=String(a.Status||""), sb=String(b.Status||"");
-    if(sa!==sb) return sa.localeCompare(sb);
-    const ea=String(a.ESD||""), eb=String(b.ESD||"");
-    if(ea!==eb) return ea.localeCompare(eb);
-    return (Number(a["SL No"])||0)-(Number(b["SL No"])||0);
-  });
+  const allRows=normalizePendingRows();
+  if(!allRows.length){ setPendingStatus("No data to export.", true); return; }
+  const headers=pendingHeaders(allRows);
   const border='<Borders>'+['Bottom','Left','Right','Top'].map(p=>'<Border ss:Position="'+p+'" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#9AA5B1"/>').join('')+'</Borders>';
   const styles='<Styles>'
     +'<Style ss:ID="hdr"><Alignment ss:Horizontal="Center" ss:Vertical="Center" ss:WrapText="1"/>'+border+'<Font ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#163A5F" ss:Pattern="Solid"/></Style>'
     +'<Style ss:ID="txt">'+border+'</Style>'
     +'<Style ss:ID="num">'+border+'<NumberFormat ss:Format="0"/></Style>'
     +'</Styles>';
-  const groups=new Map();
-  rows.forEach(r=>{ const k=String(r.Status||"UNKNOWN"); if(!groups.has(k)) groups.set(k,[]); groups.get(k).push(r); });
-  const used=new Set();
-  let sheets='';
-  Array.from(groups.keys()).sort((a,b)=>a.localeCompare(b)).forEach(k=>{
-    sheets+=pendingSheetXml(pendingSheetName(k, used), headers, groups.get(k));
+  const sortRows=(rows)=>rows.sort((a,b)=>{
+    const sa=String(a.Status||""), sb=String(b.Status||"");
+    if(sa!==sb) return sa.localeCompare(sb);
+    return (Number(a["SL No"])||0)-(Number(b["SL No"])||0);
   });
-  sheets+=pendingSheetXml(pendingSheetName("ALL STATUS", used), headers, rows);
-  const xml='<?xml version="1.0"?><?mso-application progid="Excel.Sheet"?>'
-    +'<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">'
-    +styles+sheets+'</Workbook>';
-  const blob=new Blob(['\ufeff'+xml], {type:"application/vnd.ms-excel"});
-  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="pending_service_connection_status_wise.xls"; a.click();
-  setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
-  setPendingStatus("Exported "+rows.length+" record(s) across "+groups.size+" status tab(s) + ALL STATUS.");
+  const esds=["CHILAPATHAR","JONAI"].filter(e=>allRows.some(r=>String(r.ESD||"")===e));
+  const made=[];
+  esds.forEach(esd=>{
+    const rows=sortRows(allRows.filter(r=>String(r.ESD||"")===esd));
+    const groups=new Map();
+    rows.forEach(r=>{ const k=String(r.Status||"UNKNOWN"); if(!groups.has(k)) groups.set(k,[]); groups.get(k).push(r); });
+    const used=new Set();
+    let sheets='';
+    Array.from(groups.keys()).sort((a,b)=>a.localeCompare(b)).forEach(k=>{
+      sheets+=pendingSheetXml(pendingSheetName(k, used), headers, groups.get(k));
+    });
+    sheets+=pendingSheetXml(pendingSheetName("ALL STATUS", used), headers, rows);
+    const xml='<?xml version="1.0"?><?mso-application progid="Excel.Sheet"?>'
+      +'<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">'
+      +styles+sheets+'</Workbook>';
+    made.push({ name:"pending_service_connection_"+esd+".xls", xml:xml, count:rows.length, tabs:groups.size });
+  });
+  made.forEach((f,i)=>setTimeout(()=>{
+    const blob=new Blob(['\ufeff'+f.xml], {type:"application/vnd.ms-excel"});
+    const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=f.name; a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+  }, i*600));
+  setPendingStatus("Exported "+made.map(f=>f.name+" ("+f.count+" records, "+f.tabs+" status tabs + ALL STATUS)").join("; ")+".");
 }
 
 function renderTab(tab){
