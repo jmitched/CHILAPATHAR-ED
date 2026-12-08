@@ -84,9 +84,12 @@ GOOGLE DRIVE / SHEET SOURCES
    - CHILAPATHAR: 12yHt8M2CAjY_q_a3mjInFC6Fx5kO8bTk
    - JONAI: 1EzGoA5GcW9wQPwY31s_lLixBUvsbBL24
    Per-ESD year sub-folders: CHILAPATHAR / 2026 (1BJ0OTNbuz1pkqL_O3Crhl0OpjAr2ROhC), JONAI / 2026 (1QQc7sNZFzMNgFUJZZ7kK99yyO0ETJXmD)
-   File pattern: armsBillingReport-*.xls / *.xlsx
    File types: .xls, .xlsx
-   Current coverage: 22 workbooks (12 Chilapathar, 10 Jonai), latest month 2026-12
+   Month/year parsing: any month name or abbreviation followed by a 4-digit year,
+   with space, hyphen or underscore as separator; case-insensitive. Examples:
+   armsBillingReport dec 2026.xls, armsBillingReport-APR 2026.xls,
+   dec 2026.xls, Dec-2026.xlsx, December 2026.xls.
+   Current coverage: 23 workbooks (12 Chilapathar, 11 Jonai), latest month 2026-12
 
    Fields used:
    - Month/report: YYYY-MM key parsed from billing workbook filename.
@@ -105,6 +108,10 @@ GOOGLE DRIVE / SHEET SOURCES
    - Consumer exception fields: Consumer No, Consumer Name, Bill Date, Billing Status, Metering Status, Units billed (UNIB).
    - Issues: derived tags - 0 units billed; Less than 10 units billed; Defective meters · 0 units; Defective meters · <10 units.
    - Consumer exception rows: rows with UNIB < 10, filtered by issue, ESD, category, billing status, metering status.
+   - PROBABLE HIGH UNITS BILLED: separate Chilapathar and Jonai sections. Default rule: UNIB / Connected Load >= 300 AND Current Demand >= 3000 AND Bill Type = NOR AND No. LOf Days <= 31. After Admin login, the high-units conditions panel can change these four thresholds and recalculates both tables; Reset default restores 300 / 3000 / NOR / 31. The bundled candidate pool is UNIB / Connected Load >= 100 AND Current Demand >= 1000 AND No. LOf Days <= 31, so values below those floors need a fresh Drive read to add rows.
+   - Probable high-units fields: Consumer No, Category, Connected Load, UNIB, Current Demand, Corrected Current Demand, Bill Type, Action.
+   - Action = Rectified or Correct / No Change; choosing an action locks the row (Admin can unlock/edit). Admin password 40007735.
+   - Refresh & Save writes the current Chilapathar/Jonai tables to the CHILAPATHAR and JONAI tabs, and appends every refresh to the "UPDATED DATA" tab of Google Sheet 1psJSCY8pRN1XI3gzrgKYnYomYrqZ3qjPGjRRsdxruZc with batch, date and time; the dashboard then displays the newest batch read back from that tab. Writes use the bound Apps Script web app in apps_script/Code.gs; without it (or offline) the same snapshot is stored in browser localStorage.
 
 5) OUTSTANDING DATA
    Source: billingPaymentStatus / Outstanding folder
