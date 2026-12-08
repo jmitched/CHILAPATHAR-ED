@@ -170,6 +170,8 @@ def get_data():
         data = load_snapshot()
         if not has_revenue(data):
             raise ValueError("Snapshot has no revenue rows")
+        if "pending_service" not in data:
+            raise ValueError("Snapshot predates the pending service connection data")
     except Exception:
         # Missing snapshot or a stale snapshot without revenue: build from Drive.
         data = backend.build_data(force=False)
