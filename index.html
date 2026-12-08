@@ -443,11 +443,11 @@ body.mobile-view .modal-card{padding:18px}
         <div class="section-head"><h2>CHILAPATHAR ED</h2><span class="hint" id="dailyEdHint"></span></div>
         <div class="grid2">
           <div class="section">
-            <div class="section-head"><h2>Chilapathar</h2><button class="export" data-export="dailyEdChilapatharTable">Export CSV</button></div>
+            <div class="section-head"><h2>Chilapathar</h2><button class="export" data-export="dailyEdChilapatharTable">Export XLS</button></div>
             <div id="dailyEdChilapatharTable"></div>
           </div>
           <div class="section">
-            <div class="section-head"><h2>Jonai</h2><button class="export" data-export="dailyEdJonaiTable">Export CSV</button></div>
+            <div class="section-head"><h2>Jonai</h2><button class="export" data-export="dailyEdJonaiTable">Export XLS</button></div>
             <div id="dailyEdJonaiTable"></div>
           </div>
         </div>
@@ -459,7 +459,7 @@ body.mobile-view .modal-card{padding:18px}
             <button type="button" class="dd-btn" id="ddNlecDateBtn" data-dd-toggle>NLEC Date · latest</button>
             <div class="dd-panel" data-dd="nlecdate" id="ddNlecDatePanel"></div>
           </div>
-          <button class="export" data-export="dailyNlecTable">Export CSV</button>
+          <button class="export" data-export="dailyNlecTable">Export XLS</button>
         </div>
         <div id="dailyNlecTable"></div>
       </div>
@@ -484,7 +484,7 @@ body.mobile-view .modal-card{padding:18px}
         <div class="section"><div class="section-head"><h2>Billing % by ESD</h2></div><div id="revBillChart"></div></div>
         <div class="section"><div class="section-head"><h2>Collection Efficiency % by ESD</h2></div><div id="revCeChart"></div></div>
       </div>
-      <div class="section"><div class="section-head"><h2>Revenue &amp; efficiency by month</h2><button class="export" data-export="revTable">Export CSV</button></div><div id="revTable"></div></div>
+      <div class="section"><div class="section-head"><h2>Revenue &amp; efficiency by month</h2><button class="export" data-export="revTable">Export XLS</button></div><div id="revTable"></div></div>
     </section>
 
     <!-- 3 BILLING -->
@@ -522,7 +522,7 @@ body.mobile-view .modal-card{padding:18px}
           <div class="filters">
             <input id="billHighSearchChilapathar" type="search" placeholder="Search consumer no., bill type" title="Search probable high units billed · Chilapathar">
             <button class="export hu-sync" id="billHighSyncChilapathar" type="button" title="Recalculate the high-units table, save it to the Google Sheet and display the saved data">↻ Refresh &amp; Save</button>
-            <button class="export" data-export="billHighTableChilapathar">Export CSV</button>
+            <button class="export" data-export="billHighTableChilapathar">Export XLS</button>
           </div>
         </div>
         <div class="hint hu-sheet-status" id="billHighSheetStatusChilapathar"></div>
@@ -535,16 +535,16 @@ body.mobile-view .modal-card{padding:18px}
           <div class="filters">
             <input id="billHighSearchJonai" type="search" placeholder="Search consumer no., bill type" title="Search probable high units billed · Jonai">
             <button class="export hu-sync" id="billHighSyncJonai" type="button" title="Recalculate the high-units table, save it to the Google Sheet and display the saved data">↻ Refresh &amp; Save</button>
-            <button class="export" data-export="billHighTableJonai">Export CSV</button>
+            <button class="export" data-export="billHighTableJonai">Export XLS</button>
           </div>
         </div>
         <div class="hint hu-sheet-status" id="billHighSheetStatusJonai"></div>
         <div class="hint hu-rule admin-only" id="billHighRuleJonai"></div>
         <div id="billHighTableJonai"></div>
       </div>
-      <div class="section"><div class="section-head"><h2>Category-wise 0 units &amp; less than 10 units billed</h2><button class="export" data-export="billUnitsTable">Export CSV</button></div><div id="billUnitsTable"></div></div>
-      <div class="section"><div class="section-head"><h2>Category-wise defective meters &amp; estimated billing</h2><button class="export" data-export="billDefTable">Export CSV</button></div><div id="billDefTable"></div></div>
-      <div class="section"><div class="section-head"><h2>eSuvidha billing summary</h2><button class="export" data-export="billEsTable">Export CSV</button></div><div id="billEsTable"></div></div>
+      <div class="section"><div class="section-head"><h2>Category-wise 0 units &amp; less than 10 units billed</h2><button class="export" data-export="billUnitsTable">Export XLS</button></div><div id="billUnitsTable"></div></div>
+      <div class="section"><div class="section-head"><h2>Category-wise defective meters &amp; estimated billing</h2><button class="export" data-export="billDefTable">Export XLS</button></div><div id="billDefTable"></div></div>
+      <div class="section"><div class="section-head"><h2>eSuvidha billing summary</h2><button class="export" data-export="billEsTable">Export XLS</button></div><div id="billEsTable"></div></div>
 
       <div class="section">
         <div class="section-head">
@@ -571,7 +571,7 @@ body.mobile-view .modal-card{padding:18px}
               <div class="dd-panel" data-dd="billissue" id="ddBillIssuePanel"></div>
             </div>
             <input id="billIssueSearch" type="search" placeholder="Search no., name, category, status" title="Search billing exception details">
-            <button class="export" data-export="billIssueTable">Export CSV</button>
+            <button class="export" data-export="billIssueTable">Export XLS</button>
           </div>
         </div>
         <div class="hint margin" id="billConsumerHint"></div>
@@ -645,7 +645,7 @@ body.mobile-view .modal-card{padding:18px}
               <option value="consumer">Sort: consumer no.</option>
             </select>
             <input id="outAgeSearch" type="search" placeholder="Search no., name, category, feeder" title="Search consumer details">
-            <button class="export" data-export="outConsumerAgeTable">Export CSV</button>
+            <button class="export" data-export="outConsumerAgeTable">Export XLS</button>
           </div>
         </div>
         <div class="hint margin" id="outConsumerHint"></div>
@@ -681,11 +681,11 @@ body.mobile-view .modal-card{padding:18px}
       <p class="hint">Thresholds for the <b>PROBABLE HIGH UNITS BILLED</b> tables. They are editable at the top of the <b>Billing</b> tab; changes recalculate both tables immediately.</p>
     </div>
     <div class="section">
-      <div class="section-head"><h2>Sources &amp; References</h2><button class="export" data-export="sourceTable">Export CSV</button></div>
+      <div class="section-head"><h2>Sources &amp; References</h2><button class="export" data-export="sourceTable">Export XLS</button></div>
       <div id="sourceTable"></div>
     </div>
     <div class="section">
-      <div class="section-head"><h2>Metric Sources &amp; Formulas</h2><button class="export" data-export="formulaTable">Export CSV</button></div>
+      <div class="section-head"><h2>Metric Sources &amp; Formulas</h2><button class="export" data-export="formulaTable">Export XLS</button></div>
       <div id="formulaTable"></div>
     </div>
     <div class="section">
@@ -1286,12 +1286,41 @@ function table(id, cols, rows, key, rawRows){
   TABLES[key] = {cols,rows:rawRows||rows,viewRows:rows,limit:ROW_PAGE};
   drawTable(key);
 }
+function xlsStyles(){
+  const border='<Borders>'+['Bottom','Left','Right','Top'].map(p=>'<Border ss:Position="'+p+'" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#9AA5B1"/>').join('')+'</Borders>';
+  return '<Styles>'
+    +'<Style ss:ID="hdr"><Alignment ss:Horizontal="Center" ss:Vertical="Center" ss:WrapText="1"/>'+border+'<Font ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#163A5F" ss:Pattern="Solid"/></Style>'
+    +'<Style ss:ID="txt">'+border+'</Style>'
+    +'</Styles>';
+}
+function xlsSheetXml(name, headers, rows){
+  const widths=headers.map((h,i)=>{
+    let w=String(h==null?'':h).length;
+    rows.slice(0,200).forEach(r=>{ const l=String(r[i]==null?'':r[i]).length; if(l>w) w=l; });
+    return Math.max(70, Math.min(260, w*8+24));
+  });
+  const cols='<Columns>'+widths.map(w=>'<Column ss:AutoFitWidth="0" ss:Width="'+w+'"/>').join('')+'</Columns>';
+  const head='<Row ss:Height="22">'+headers.map(h=>'<Cell ss:StyleID="hdr"><Data ss:Type="String">'+xmlEsc(h)+'</Data></Cell>').join('')+'</Row>';
+  const body=rows.map(r=>'<Row>'+headers.map((h,i)=>{
+    const v=r[i];
+    if(typeof v==='number' && isFinite(v)) return '<Cell ss:StyleID="txt"><Data ss:Type="Number">'+v+'</Data></Cell>';
+    return '<Cell ss:StyleID="txt"><Data ss:Type="String">'+xmlEsc(v==null?'':v)+'</Data></Cell>';
+  }).join('')+'</Row>').join('');
+  return '<Worksheet ss:Name="'+xmlEsc(String(name).replace(/[\[\]\*\?\/\\:]/g,' ').slice(0,31))+'"><Table>'+cols+head+body+'</Table></Worksheet>';
+}
+function xlsDownload(fileName, sheetsXml){
+  const xml='<?xml version="1.0"?><?mso-application progid="Excel.Sheet"?>'
+    +'<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">'
+    +xlsStyles()+sheetsXml+'</Workbook>';
+  const blob=new Blob(['\ufeff'+xml],{type:'application/vnd.ms-excel'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=fileName; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
 function exportTable(key){
   const t=TABLES[key]; if(!t) return;
-  const lines=[t.cols.map(c=>'"'+c.label.replace(/"/g,'""')+'"').join(',')];
-  t.rows.forEach(r=>lines.push(t.cols.map(c=>'"'+String(r[c.key]==null?'':r[c.key]).replace(/"/g,'""')+'"').join(',')));
-  const blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'});
-  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=key+'.csv'; a.click(); URL.revokeObjectURL(a.href);
+  const headers=t.cols.map(c=>c.label);
+  const rows=t.rows.map(r=>t.cols.map(c=>r[c.key]==null?'':r[c.key]));
+  xlsDownload(key+'.xls', xlsSheetXml(key, headers, rows));
 }
 function renderSources(){
   if(!DATA) return;
