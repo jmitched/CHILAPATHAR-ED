@@ -1974,6 +1974,7 @@ function renderPendingData(){
         html += '<tr>';
         headers.forEach(h=>{
           let v=r[h];
+          if(h==="SL No") v=ri+1;
           if(h==="Consumer No"){
             const n=String(v==null?"":v).replace(/\.0$/,'').replace(/[^0-9]/g,'');
             v = n ? n : (v==null?"":v);
@@ -2024,7 +2025,8 @@ function pendingSheetName(name, used){
 function pendingSheetXml(name, headers, rows){
   const cols='<Columns>'+headers.map(h=>'<Column ss:AutoFitWidth="0" ss:Width="'+(h==="Consumer No"?110:Math.max(70,Math.min(260,h.length*8+24)))+'"/>').join('')+'</Columns>';
   const head='<Row ss:Height="22">'+headers.map(h=>'<Cell ss:StyleID="hdr"><Data ss:Type="String">'+xmlEsc(h)+'</Data></Cell>').join('')+'</Row>';
-  const body=rows.map(r=>'<Row>'+headers.map(h=>{
+  const body=rows.map((r,ri)=>'<Row>'+headers.map(h=>{
+    if(h==="SL No") return '<Cell ss:StyleID="txt"><Data ss:Type="Number">'+(ri+1)+'</Data></Cell>';
     if(h==="Consumer No"){
       const n=pendingConsumerNo(r[h]);
       if(n) return '<Cell ss:StyleID="num"><Data ss:Type="Number">'+n+'</Data></Cell>';
