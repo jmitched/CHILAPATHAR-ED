@@ -400,6 +400,7 @@ body.mobile-view .modal-card{padding:18px}
   setInterval(fit, 700);
 })();
 </script>
+<script src="xlsx.full.min.js"></script>
 </head>
 <body>
 <div class="app">
@@ -423,6 +424,7 @@ body.mobile-view .modal-card{padding:18px}
     <button data-tab="revenue"><span class="num">02</span>Revenue Data</button>
     <button data-tab="billing"><span class="num">03</span>Billing Data</button>
     <button data-tab="outstanding"><span class="num">04</span>Outstanding Data</button>
+    <button data-tab="data"><span class="num">05</span>Data</button>
   </nav>
 
   <main>
@@ -648,6 +650,24 @@ body.mobile-view .modal-card{padding:18px}
         </div>
         <div class="hint margin" id="outConsumerHint"></div>
         <div id="outConsumerAgeTable"></div>
+      </div>
+    </section>
+
+    <!-- 5 DATA -->
+    <section class="panel" id="panel-data">
+      <div class="section">
+        <div class="section-head">
+          <h2>DATA</h2>
+          <div class="filters">
+            <input id="pendingPassword" type="password" placeholder="Password" autocomplete="off" style="min-width:140px">
+            <button class="export" id="pendingDataBtn" type="button">PENDING SERVICE CONNECTION</button>
+            <button class="export" id="pendingExportXls" type="button" style="display:none">Export XLS</button>
+          </div>
+        </div>
+        <div class="hint" id="pendingStatus">Enter the password, then press PENDING SERVICE CONNECTION.</div>
+      </div>
+      <div id="pendingDataWrap" style="display:none">
+        <div class="section"><div class="section-head"><h2 id="pendingTableTitle"></h2></div><div id="pendingTable"></div></div>
       </div>
     </section>
   </main>
@@ -1874,12 +1894,187 @@ function renderOutstanding(){
 }
 
 const rendered={};
+function pendingPasswordOk(){
+  try{ return sessionStorage.getItem("edPendingOk")==="1"; }catch(e){ return false; }
+}
+function setPendingStatus(msg, err){
+  const el=$("#pendingStatus"); if(!el) return;
+  el.textContent=msg||"";
+  el.style.color = err ? "#b00020" : "";
+}
+function normalizePendingRows(){
+  const src=(DATA && DATA.pending_service) || {};
+  const rows=[];
+  Object.keys(src).forEach(esd=>{
+    const block=src[esd]||{}; const by=(block.by_status)||{};
+    Object.keys(by).forEach(status=>{
+      (by[status]||[]).forEach(r=>{
+        const rec=Object.assign({},r); rec.ESD=esd; rec.Status=status; rows.push(rec);
+      });
+    });
+  });
+  // fallback if by_status missing
+  if(!rows.length){
+    Object.keys(src).forEach(esd=>{
+      const block=src[esd]||{};
+      (block.rows||[]).forEach(r=>{ const rec=Object.assign({},r); rec.ESD=esd; rows.push(rec); });
+    });
+  }
+  return rows;
+}
+function pendingHeaders(rows){
+  const preferred=["SL No","Consumer No","Application No","Application Date","Category","Load","Name","Mobile No","AMISP","MDMS","Meter Allotment Date","Status","Pending At","Pending From","Pending Period","Overall Pending Period","Connection Type","ESD"];
+  const seen=new Set();
+  rows.forEach(r=>Object.keys(r||{}).forEach(k=>{ if(k && String(k).trim()) seen.add(k); }));
+  const out=preferred.filter(k=>seen.has(k));
+  [...seen].forEach(k=>{ if(!out.includes(k)) out.push(k); });
+  return out;
+}
+function renderPendingData(){
+  const wrap=$("#pendingDataWrap");
+  if(!pendingPasswordOk()){
+    if(wrap) wrap.style.setProperty("display","none","important");
+    setPendingStatus("Password required to view this data.");
+    return;
+  }
+  const rows=normalizePendingRows();
+  const headers=pendingHeaders(rows);
+  // sort by ESD then Status then SL No
+  rows.sort((a,b)=>{
+    const ea=String(a.ESD||""), eb=String(b.ESD||"");
+    if(ea!==eb) return ea.localeCompare(eb);
+    const sa=String(a.Status||""), sb=String(b.Status||"");
+    if(sa!==sb) return sa.localeCompare(sb);
+    return (Number(a["SL No"])||0)-(Number(b["SL No"])||0);
+  });
+  // build status-wise bordered sections
+  const groups=[];
+  const map=new Map();
+  rows.forEach(r=>{
+    const k=String(r.ESD||"")+"||"+String(r.Status||"UNKNOWN");
+    if(!map.has(k)){ map.set(k,{esd:String(r.ESD||""), status:String(r.Status||"UNKNOWN"), rows:[]}); groups.push(map.get(k)); }
+    map.get(k).rows.push(r);
+  });
+  let html="";
+  if(!rows.length){
+    html='<div class="empty">No pending service connection data found in the configured Drive folder.</div>';
+  } else {
+    const total=rows.length;
+    html += '<div class="note" style="margin-bottom:10px"><b>Total records:</b> '+total+' &nbsp;|&nbsp; <b>Groups:</b> '+groups.length+'</div>';
+    groups.forEach((g,gi)=>{
+      const title=esc(g.esd)+" - "+esc(g.status)+" ("+g.rows.length+")";
+      html += '<div class="section" style="margin-bottom:14px">';
+      html += '<div class="section-head"><h2 style="font-size:14px;margin:0">'+title+'</h2></div>';
+      html += '<div class="table-wrap"><table class="pending-table" style="border-collapse:collapse;width:100%;font-size:12px">';
+      html += '<thead><tr>';
+      headers.forEach(h=>{ html += '<th style="border:1px solid #9aa5b1;background:#163a5f;color:#fff;padding:7px 8px;text-align:'+(h==="Consumer No"||h==="Application No"||h==="Mobile No"||h==="SL No"?"right":"left")+';position:sticky;top:0">'+esc(h)+'</th>'; });
+      html += '</tr></thead><tbody>';
+      g.rows.forEach((r,ri)=>{
+        const bg = ri%2===0 ? '#ffffff' : '#f6f9fc';
+        html += '<tr>';
+        headers.forEach(h=>{
+          let v=r[h];
+          if(h==="Consumer No"){
+            const n=String(v==null?"":v).replace(/\.0$/,'').replace(/[^0-9]/g,'');
+            v = n ? n : (v==null?"":v);
+            html += '<td style="border:1px solid #c7d1db;padding:6px 8px;background:'+bg+';text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap">'+esc(String(v))+'</td>';
+            return;
+          }
+          if(v==null) v="";
+          const right = ["SL No","Application No","Mobile No","Category","Load"].includes(h);
+          html += '<td style="border:1px solid #c7d1db;padding:6px 8px;background:'+bg+';text-align:'+(right?'right':'left')+';white-space:nowrap">'+esc(String(v))+'</td>';
+        });
+        html += '</tr>';
+      });
+      html += '</tbody></table></div></div>';
+    });
+  }
+  const container=$("#pendingTable");
+  if(container) container.innerHTML=html;
+  const title=$("#pendingTableTitle"); if(title) title.textContent = "PENDING SERVICE CONNECTION - STATUS WISE";
+  if(wrap) wrap.style.setProperty("display","block","important");
+  setPendingStatus("Unlocked. Showing "+rows.length+" record(s), grouped status-wise.");
+}
+function unlockPendingData(){
+  if(!pendingPasswordOk()){
+    const pw=String(($("#pendingPassword")||{}).value||"").trim();
+    if(pw!=="CHED"){
+      setPendingStatus("Wrong password.", true);
+      return;
+    }
+    try{ sessionStorage.setItem("edPendingOk","1"); }catch(e){}
+    const pi=$("#pendingPassword"); if(pi) pi.value="";
+  }
+  const x=$("#pendingExportXls"); if(x) x.style.display="";
+  renderPendingData();
+}
+function xmlEsc(v){
+  return String(v==null?'':v).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
+}
+function pendingConsumerNo(v){
+  return String(v==null?'':v).replace(/\.0+$/,'').replace(/[^0-9]/g,'');
+}
+function pendingSheetName(name, used){
+  const base=String(name||'Sheet').replace(/[\[\]\*\?\/\\:]/g,' ').replace(/\s+/g,' ').trim().slice(0,31)||'Sheet';
+  let out=base, n=2;
+  while(used.has(out.toLowerCase())){ const suf=' '+n; out=base.slice(0,31-suf.length)+suf; n++; }
+  used.add(out.toLowerCase());
+  return out;
+}
+function pendingSheetXml(name, headers, rows){
+  const cols='<Columns>'+headers.map(h=>'<Column ss:AutoFitWidth="0" ss:Width="'+(h==="Consumer No"?110:Math.max(70,Math.min(260,h.length*8+24)))+'"/>').join('')+'</Columns>';
+  const head='<Row ss:Height="22">'+headers.map(h=>'<Cell ss:StyleID="hdr"><Data ss:Type="String">'+xmlEsc(h)+'</Data></Cell>').join('')+'</Row>';
+  const body=rows.map(r=>'<Row>'+headers.map(h=>{
+    if(h==="Consumer No"){
+      const n=pendingConsumerNo(r[h]);
+      if(n) return '<Cell ss:StyleID="num"><Data ss:Type="Number">'+n+'</Data></Cell>';
+    }
+    return '<Cell ss:StyleID="txt"><Data ss:Type="String">'+xmlEsc(r[h])+'</Data></Cell>';
+  }).join('')+'</Row>').join('');
+  return '<Worksheet ss:Name="'+xmlEsc(name)+'"><Table>'+cols+head+body+'</Table></Worksheet>';
+}
+function exportPendingXls(){
+  if(!pendingPasswordOk()){ setPendingStatus("Password required before export.", true); return; }
+  const rows=normalizePendingRows();
+  if(!rows.length){ setPendingStatus("No data to export.", true); return; }
+  const headers=pendingHeaders(rows);
+  rows.sort((a,b)=>{
+    const sa=String(a.Status||""), sb=String(b.Status||"");
+    if(sa!==sb) return sa.localeCompare(sb);
+    const ea=String(a.ESD||""), eb=String(b.ESD||"");
+    if(ea!==eb) return ea.localeCompare(eb);
+    return (Number(a["SL No"])||0)-(Number(b["SL No"])||0);
+  });
+  const border='<Borders>'+['Bottom','Left','Right','Top'].map(p=>'<Border ss:Position="'+p+'" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#9AA5B1"/>').join('')+'</Borders>';
+  const styles='<Styles>'
+    +'<Style ss:ID="hdr"><Alignment ss:Horizontal="Center" ss:Vertical="Center" ss:WrapText="1"/>'+border+'<Font ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#163A5F" ss:Pattern="Solid"/></Style>'
+    +'<Style ss:ID="txt">'+border+'</Style>'
+    +'<Style ss:ID="num">'+border+'<NumberFormat ss:Format="0"/></Style>'
+    +'</Styles>';
+  const groups=new Map();
+  rows.forEach(r=>{ const k=String(r.Status||"UNKNOWN"); if(!groups.has(k)) groups.set(k,[]); groups.get(k).push(r); });
+  const used=new Set();
+  let sheets='';
+  Array.from(groups.keys()).sort((a,b)=>a.localeCompare(b)).forEach(k=>{
+    sheets+=pendingSheetXml(pendingSheetName(k, used), headers, groups.get(k));
+  });
+  sheets+=pendingSheetXml(pendingSheetName("ALL STATUS", used), headers, rows);
+  const xml='<?xml version="1.0"?><?mso-application progid="Excel.Sheet"?>'
+    +'<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">'
+    +styles+sheets+'</Workbook>';
+  const blob=new Blob(['\ufeff'+xml], {type:"application/vnd.ms-excel"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="pending_service_connection_status_wise.xls"; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+  setPendingStatus("Exported "+rows.length+" record(s) across "+groups.size+" status tab(s) + ALL STATUS.");
+}
+
 function renderTab(tab){
   if(!DATA) return;
   if(tab==='daily') renderDaily();
   else if(tab==='revenue') renderRevenue();
   else if(tab==='billing') renderBilling();
   else if(tab==='outstanding') renderOutstanding();
+  else if(tab==='data') renderPendingData();
   rendered[tab]=true;
 }
 function invalidate(){ Object.keys(rendered).forEach(k=>delete rendered[k]); }
@@ -1910,6 +2105,13 @@ function bind(){
   $('#outAgeSort').addEventListener('change',e=>{S.outAgeSort=e.target.value;renderOutstanding();});
   $('#outAgeSearch').addEventListener('input',e=>{S.outAgeSearch=e.target.value;renderOutstanding();});
   $('#outAgeMinAmount').addEventListener('input',e=>{S.outAgeMinAmount=e.target.value;renderOutstanding();});
+
+  const pendingBtn=$('#pendingDataBtn');
+  if(pendingBtn) pendingBtn.onclick=unlockPendingData;
+  const pendingPw=$('#pendingPassword');
+  if(pendingPw) pendingPw.addEventListener('keydown',e=>{ if(e.key==='Enter') unlockPendingData(); });
+  const pendingX=$('#pendingExportXls');
+  if(pendingX) pendingX.onclick=exportPendingXls;
   $('#billIssueSearch').addEventListener('input',e=>{S.billIssueSearch=e.target.value;saveUiState();renderBilling();});
   $('#billHighSearchChilapathar').addEventListener('input',e=>{S.billHighSearchChilapathar=e.target.value;saveUiState();renderBilling();});
   $('#billHighSearchJonai').addEventListener('input',e=>{S.billHighSearchJonai=e.target.value;saveUiState();renderBilling();});
@@ -2128,7 +2330,7 @@ bind();
 applyAdmin();
 applyView();
 restoreUiState();
-setTab(['daily','revenue','billing','outstanding'].includes(location.hash.slice(1))
+setTab(['daily','revenue','billing','outstanding','data'].includes(location.hash.slice(1))
   ? location.hash.slice(1)
   : (['daily','revenue','billing','outstanding'].includes(S.tab)?S.tab:'daily'));
 load().catch(e=>{

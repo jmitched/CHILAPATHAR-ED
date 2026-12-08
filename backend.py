@@ -44,6 +44,7 @@ F_PERF = "1I0_CO2PkoJEDu752O88IC7T4334N0Ye0"            # APDCL PERFORMANCE REPO
 F_BILL_ROOT = "1UetTtVlXowV2pBBgWFMkthI29EtTQBds"       # BILLING REPORT (ESD sub-folders)
 F_OUTSTANDING = "1idS1fCbKUdd8AmimYT8F87y11ZoIHuQN"     # billingPaymentStatus
 F_DAILY = "1SBYvqRJT6lbQKA_c1pDmEk1jWYtiwpS0"           # DAILY DATA (year/month/day CSVs)
+F_PENDING = "1k-Yz4H9wCTYrfv9aEu1epnn9G6cyDHIg"         # Pending service connection (status-wise CSV/XLS)
 # Revenue sheet: prefer the xlsx in the new root folder; fall back to the
 # published Google Sheet if the file is unavailable.
 SHEET_FILE_ID = "1F8wPtoMcc_G3LahfKkPqmbtv47Gq3VVD"      # NLEC REV DATA.xlsx
@@ -295,6 +296,17 @@ def discover():
         esd = esd_from_path(e["name"], e.get("path"))
         if esd:
             found["outstanding"].append((e["id"], e["name"], esd))
+
+    found["pending"] = []
+    for e in walk_files(F_PENDING, (".csv", ".xls", ".xlsx")):
+        esd = esd_from_path(e["name"], e.get("path"))
+        if not esd:
+            # fallback: infer from filename tokens
+            nm = (e.get("name") or "").upper()
+            if "CHILA" in nm or "CHESD" in nm: esd = "CHILAPATHAR"
+            elif "JONAI" in nm or "JESD" in nm: esd = "JONAI"
+        if esd:
+            found["pending"].append((e["id"], e["name"], esd))
     return found
 
 
@@ -914,6 +926,80 @@ def parse_billing_report(local, name, esd):
     }
 
 
+
+def read_any_table(local, name=""):
+    lower = str(local).lower()
+    try:
+        with open(local, "rb") as f:
+            head = f.read(4)
+    except OSError:
+        head = b""
+    if lower.endswith(".csv") or head.startswith(b"SL ") or head.startswith(b"\xef\xbb\xbfSL") or head.startswith(b"Date") or head.startswith(b"\xef\xbb\xbfDate"):
+        import csv
+        with open(local, "r", encoding="utf-8-sig", newline="") as f:
+            return [list(r) for r in csv.reader(f)]
+    rows = workbook_rows(local, 60, hard_limit=200000)
+    return rows
+
+
+def parse_pending_service(local, name, esd):
+    """Parse a pending service connection CSV/XLS into status-wise rows."""
+    rows = read_any_table(local, name)
+    if not rows:
+        return None
+    # normalize headers
+    headers = [clean(h) for h in rows[0]]
+    # drop fully empty trailing columns
+    while headers and not headers[-1]:
+        headers.pop()
+    col = {norm_name(h): i for i, h in enumerate(headers) if h}
+    def g(row, *names):
+        for nm in names:
+            i = col.get(norm_name(nm))
+            if i is not None and i < len(row):
+                return row[i]
+        return ""
+    out_rows = []
+    for row in rows[1:]:
+        consumer = clean(g(row, "Consumer No", "ConsumerNo"))
+        status = clean(g(row, "Status"))
+        if not consumer and not status and not clean(g(row, "Name")):
+            continue
+        rec = {}
+        for h in headers:
+            if not h: continue
+            i = col.get(norm_name(h))
+            val = row[i] if i is not None and i < len(row) else ""
+            if norm_name(h) in ("consumerno", "consumer"):
+                rec[h] = consumer or clean(val)
+            elif norm_name(h) in ("slno", "sl"):
+                n = num(val)
+                rec[h] = int(n) if n is not None and float(n).is_integer() else clean(val)
+            elif norm_name(h) in ("category", "load"):
+                n = num(val)
+                rec[h] = (int(n) if n is not None and float(n).is_integer() else round(float(n), 3)) if n is not None else clean(val)
+            else:
+                rec[h] = clean(val)
+        rec["ESD"] = esd
+        out_rows.append(rec)
+    if not out_rows:
+        return None
+    # status-wise grouping
+    by_status = {}
+    for r in out_rows:
+        st = clean(r.get("Status")) or "UNKNOWN"
+        by_status.setdefault(st, []).append(r)
+    statuses = sorted(by_status.keys(), key=lambda s: (-len(by_status[s]), s.lower()))
+    return {
+        "esd": esd,
+        "file": name,
+        "rows": len(out_rows),
+        "headers": [h for h in headers if h] + ["ESD"],
+        "statuses": statuses,
+        "status_counts": {s: len(by_status[s]) for s in statuses},
+        "by_status": by_status,
+    }
+
 def parse_outstanding(local, name, esd, today):
     rows = workbook_rows(local, 39)
     if not rows:
@@ -1198,6 +1284,17 @@ def build_data(force=False, quick=False):
             outstanding[esd] = parsed
             sources.append({"kind": f"Outstanding · {esd.title()}", "name": name, "id": file_id})
 
+    pending_service = {}
+    for file_id, name, esd in found.get("pending", []):
+        p = acquire(file_id, name, "pending", meta, force)
+        parsed = cached_parse(
+            "pending_service", file_id, source_signature(meta, file_id, p),
+            parse_pending_service, p, name, esd
+        )
+        if parsed:
+            pending_service[esd] = parsed
+            sources.append({"kind": f"Pending service connection - {esd.title()}", "name": name, "id": file_id})
+
     daily_dates = {}
     if daily_entries:
         for entry in daily_entries:
@@ -1238,6 +1335,7 @@ def build_data(force=False, quick=False):
         "eff": eff,
         "sources": sources,
         "month_names": MONTH_NAMES,
+        "pending_service": pending_service,
     }
     with open(DATA_PATH, "w", encoding="utf-8") as f:
         json.dump(payload, f, separators=(",", ":"))

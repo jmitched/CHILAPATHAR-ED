@@ -6,6 +6,7 @@ from any browser that can reach the Streamlit server (including Android).
 """
 
 from __future__ import annotations
+import base64 as _b64
 
 import base64
 import gzip
@@ -199,6 +200,8 @@ def get_data():
 def embedded_html(data) -> str:
     """Inject a compressed payload and a small fetch shim into the dashboard UI."""
     html = (HERE / "index.html").read_text(encoding="utf-8")
+    xlsx_lib = (HERE / "xlsx.full.min.js").read_text(encoding="utf-8")
+    html = html.replace('<script src="xlsx.full.min.js"></script>', '<script src="data:text/javascript;base64,' + _b64.b64encode(xlsx_lib.encode("utf-8")).decode("ascii") + '"></script>', 1)
     raw = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     payload = base64.b64encode(gzip.compress(raw, compresslevel=6, mtime=0)).decode("ascii")
 
