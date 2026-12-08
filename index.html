@@ -1957,7 +1957,9 @@ function renderPendingData(){
   });
   let html="";
   if(!rows.length){
-    html='<div class="empty">No pending service connection data found in the configured Drive folder.</div>';
+    html=(DATA && DATA.pending_service)
+      ? '<div class="empty">No pending service connection data found in the configured Drive folder.</div>'
+      : '<div class="empty">This copy of the dashboard was started before the pending-service data was added. Press &#8635; Refresh (or restart the server) to load it.</div>';
   } else {
     const total=rows.length;
     html += '<div class="note" style="margin-bottom:10px"><b>Total records:</b> '+total+' &nbsp;|&nbsp; <b>Groups:</b> '+groups.length+'</div>';
