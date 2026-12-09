@@ -1090,18 +1090,24 @@ def parse_antitheft_arrear_sheet(file_id, name):
             start = i
             break
     if start is not None:
-        # determine ESD column labels from nearby header rows
+        # Map ESD -> column index from the antitheft section (rows before arrear).
+        # In this sheet layout, arrear columns align with ESD rows: ESD at row N (1-based in list) => column N+1.
+        esd_cols = {}
+        for i, rawr in enumerate(rows[1:start], start=1):
+            namev = clean(rawr[1] if len(rawr) > 1 else "").upper()
+            if "CHILAPATHAR" in namev:
+                esd_cols["Chilapathar ESD"] = i + 1  # row 7 -> col 8
+            elif "JONAI" in namev:
+                esd_cols["Jonai ESD"] = i + 1
+
+        # Also accept explicit labels if present.
         label_row = None
         for rr in rows[start:start+3]:
             vals = [clean(c) for c in rr]
             if any(v.upper() in ("CHILAPATHAR","JONAI","CHILAPATHAR ESD","JONAI ESD") for v in vals):
                 label_row = vals
                 break
-        # fallback: use rows[start+1]
-        if label_row is None and start+1 < len(rows):
-            label_row = [clean(c) for c in rows[start+1]]
 
-        # collect metrics
         for rawr in rows[start+1:]:
             metric = clean(rawr[1] if len(rawr) > 1 else "")
             if not metric:
@@ -1109,24 +1115,18 @@ def parse_antitheft_arrear_sheet(file_id, name):
             mu = metric.upper()
             if mu in ("ARREAR DRIVES", "ARREAR DRIVES (CUMMULATIVE)"):
                 continue
-            # gather values by ESD column where possible
             rowvals = [clean(c) for c in rawr]
-            chil = ""
-            jon = ""
-            if label_row:
-                for ci, lab in enumerate(label_row):
-                    lu = lab.upper()
-                    if "CHILAPATHAR" in lu and ci < len(rowvals):
-                        chil = rowvals[ci]
-                    if "JONAI" in lu and ci < len(rowvals):
-                        jon = rowvals[ci]
-            # fallback: look for first/second non-empty values after metric
-            if not chil and not jon:
-                vals = [(ci, rowvals[ci]) for ci in range(2, len(rowvals)) if rowvals[ci] != ""]
-                if len(vals) == 1:
-                    chil = jon = vals[0][1]
-                elif len(vals) >= 2:
-                    chil, jon = vals[0][1], vals[1][1]
+            def pick(esd_name):
+                if label_row:
+                    for ci, lab in enumerate(label_row):
+                        if esd_name.split()[0].upper() in lab.upper() and ci < len(rowvals):
+                            return rowvals[ci]
+                ci = esd_cols.get(esd_name)
+                if ci is not None and ci < len(rowvals):
+                    return rowvals[ci]
+                return ""
+            chil = pick("Chilapathar ESD")
+            jon = pick("Jonai ESD")
             for esd, val in [("Chilapathar ESD", chil), ("Jonai ESD", jon)]:
                 arrear.append({"ESD": esd, "Month": month_label, "As On": as_of, "Metric": metric, "Value": val})
 

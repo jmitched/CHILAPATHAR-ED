@@ -684,18 +684,19 @@ body.mobile-view .modal-card{padding:18px}
             <button class="export" id="drivesExport" type="button">Export XLS</button>
           </div>
         </div>
-        <div class="hint" id="drivesStatus">Showing Chilapathar ESD and Jonai ESD data from the Drive folder. Refresh the dashboard to pull the latest compiled sheet.</div>
+        <div class="hint" id="drivesStatus">Showing Chilapathar ESD and Jonai ESD month-wise data.</div>
+        <div class="hint admin-only" id="drivesSourceNote"></div>
       </div>
       <div class="section">
         <div class="section-head"><h2>Antitheft</h2></div>
         <div id="drivesAntitheftTable"></div>
       </div>
       <div class="section">
-        <div class="section-head"><h2>Arrear Drives ? Chilapathar ESD</h2></div>
+        <div class="section-head"><h2>Arrear Drives - Chilapathar ESD</h2></div>
         <div id="drivesArrearChilapatharTable"></div>
       </div>
       <div class="section">
-        <div class="section-head"><h2>Arrear Drives ? Jonai ESD</h2></div>
+        <div class="section-head"><h2>Arrear Drives - Jonai ESD</h2></div>
         <div id="drivesArrearJonaiTable"></div>
       </div>
     </section>
@@ -2012,7 +2013,13 @@ function renderDrives(){
     return;
   }
   const asOf=m.as_of ? (' ? As on '+m.as_of) : '';
-  if(st) st.textContent='Showing '+(m.month_label||'selected month')+asOf+' for Chilapathar ESD and Jonai ESD. Source: Google Drive folder.';
+  if(st) st.textContent='Showing '+(m.month_label||'selected month')+asOf+' for Chilapathar ESD and Jonai ESD.';
+  const srcNote=$('#drivesSourceNote');
+  if(srcNote){
+    const src=(DATA&&DATA.antitheft_arrear&&DATA.antitheft_arrear.source_folder_id) ? ('Source folder: https://drive.google.com/drive/folders/'+DATA.antitheft_arrear.source_folder_id) : '';
+    const sheet=m.source_name ? (' | Sheet: '+m.source_name) : '';
+    srcNote.textContent=src+sheet;
+  }
 
   // Antitheft table
   const aRows=(m.antitheft||[]).filter(r=>{
