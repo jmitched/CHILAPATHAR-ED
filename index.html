@@ -1999,7 +1999,7 @@ function renderDrives(){
   const sel=$('#drivesMonth');
   if(sel){
     const cur=sel.value;
-    sel.innerHTML = months.map(m=>`<option value="${esc(m.month_key||'')}">${esc(m.month_label||m.month_key||m.source_name||'Month')}</option>`).join('') || '<option value="">No data</option>';
+    sel.innerHTML = months.map(m=>{ const a=m.as_on?(' (as on '+m.as_on+')'):''; return `<option value="${esc(m.month_key||'')}">${esc((m.month_label||m.month_key||m.source_name||'Month')+a)}</option>`; }).join('') || '<option value="">No data</option>';
     if(cur && months.some(m=>m.month_key===cur)) sel.value=cur;
   }
   const m=drivesMonthData();

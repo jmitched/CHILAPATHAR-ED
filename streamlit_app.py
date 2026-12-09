@@ -181,16 +181,16 @@ def get_data():
             pass  # read-only filesystem: in-memory cache still works
         return data
 
-    # Fast self-heal: add antitheft/arrear without rebuilding the whole snapshot.
-    if "antitheft_arrear" not in data:
+    # Always refresh Antitheft & Arrear Drives from the source folder (small/fast).
+    # This avoids serving stale/wrong parsed data from an older snapshot.
+    try:
+        data["antitheft_arrear"] = backend.parse_antitheft_arrear()
         try:
-            data["antitheft_arrear"] = backend.parse_antitheft_arrear()
-            try:
-                save_snapshot(data)
-            except Exception:
-                pass
+            save_snapshot(data)
         except Exception:
-            data["antitheft_arrear"] = {"months": [], "source_folder_id": getattr(backend, "F_ANTITHEFT", "")}
+            pass
+    except Exception:
+        data.setdefault("antitheft_arrear", {"months": [], "source_folder_id": getattr(backend, "F_ANTITHEFT", "")})
 
     # Existing snapshots still need to notice a new year folder or month. Probe
     # the folder tree at most every 30 minutes; never lose a good snapshot when
