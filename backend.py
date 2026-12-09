@@ -23,6 +23,8 @@ import time
 import urllib.parse
 import urllib.request
 import warnings
+import zipfile
+import xml.etree.ElementTree as ET
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timezone
@@ -1029,23 +1031,67 @@ def _parse_month_from_name(name):
     return "", clean(name)[:60]
 
 
+def _xlsx_rows(file_id):
+    """Download a public Google Sheet as xlsx and return rows as list of dicts by column number (1-based)."""
+    url = f"https://docs.google.com/spreadsheets/d/{file_id}/export?format=xlsx"
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    data = urllib.request.urlopen(req, timeout=60).read()
+    z = zipfile.ZipFile(io.BytesIO(data))
+    ns = {'m': 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'}
+    strings = []
+    if 'xl/sharedStrings.xml' in z.namelist():
+        sst = ET.fromstring(z.read('xl/sharedStrings.xml'))
+        for si in sst.findall('.//m:si', ns):
+            strings.append(''.join((x.text or '') for x in si.findall('.//m:t', ns)))
+    sheet_name = 'xl/worksheets/sheet1.xml'
+    if sheet_name not in z.namelist():
+        sheets = [n for n in z.namelist() if n.startswith('xl/worksheets/sheet')]
+        sheet_name = sheets[0] if sheets else None
+    if not sheet_name:
+        return []
+    sheet = ET.fromstring(z.read(sheet_name))
+    def cell_val(c):
+        t = c.attrib.get('t')
+        v = c.find('m:v', ns)
+        if v is None:
+            is_el = c.find('m:is', ns)
+            if is_el is not None:
+                return ''.join(x.text or '' for x in is_el.findall('.//m:t', ns))
+            return ''
+        val = v.text or ''
+        if t == 's':
+            idx = int(val)
+            return strings[idx] if 0 <= idx < len(strings) else val
+        return val
+    def col_num(ref):
+        m = re.match(r'([A-Z]+)', ref or '')
+        if not m: return 0
+        n = 0
+        for ch in m.group(1): n = n * 26 + (ord(ch) - 64)
+        return n
+    out = []
+    for row in sheet.findall('.//m:sheetData/m:row', ns):
+        cells = {}
+        for c in row.findall('m:c', ns):
+            cn = col_num(c.attrib.get('r', ''))
+            if cn:
+                cells[cn] = cell_val(c)
+        out.append(cells)
+    return out
+
+
 def parse_antitheft_arrear_sheet(file_id, name):
     """Parse one monthly antitheft/arrear Google Sheet for Chilapathar & Jonai."""
-    url = f"https://docs.google.com/spreadsheets/d/{file_id}/gviz/tq?tqx=out:csv&gid=0"
-    try:
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        raw = urllib.request.urlopen(req, timeout=30).read().decode("utf-8-sig", "replace")
-    except Exception:
-        url = f"https://docs.google.com/spreadsheets/d/{file_id}/export?format=csv&gid=0"
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        raw = urllib.request.urlopen(req, timeout=30).read().decode("utf-8-sig", "replace")
-    rows = list(csv.reader(io.StringIO(raw)))
+    rows = _xlsx_rows(file_id)
     if not rows:
         month_key, month_label = _parse_month_from_name(name)
         return {"month_key": month_key, "month_label": month_label, "as_of": "", "antitheft": [], "arrear": [], "source_id": file_id, "source_name": name}
 
-    headers = [clean(h) for h in rows[0]]
-    header_text = clean(rows[0][0]) if rows and rows[0] else ""
+    def gv(r, c):
+        if r < 0 or r >= len(rows): return ''
+        return clean(rows[r].get(c, ''))
+
+    header_text = gv(0, 1)
     m = re.search(r"(\d{1,2}[./-]\d{1,2}[./-]\d{2,4})", header_text)
     as_of = ""
     if m:
@@ -1065,70 +1111,82 @@ def parse_antitheft_arrear_sheet(file_id, name):
         d = date.today()
         month_key, month_label = d.strftime("%Y-%m"), d.strftime("%B %Y")
 
+    hdr_idx = 0
+    for i in range(min(5, len(rows))):
+        rowvals = [clean(v).lower() for v in rows[i].values()]
+        if any('sub division' in v for v in rowvals):
+            hdr_idx = i
+            break
+    hdr = rows[hdr_idx] if hdr_idx < len(rows) else {}
+    col_to_hdr = {cn: clean(val) for cn, val in hdr.items() if clean(val)}
+    sub_col = 2
+    for cn, h in col_to_hdr.items():
+        if 'sub division' in h.lower():
+            sub_col = cn
+            break
+
     antitheft = []
-    for rawr in rows[1:]:
-        namev = clean(rawr[1] if len(rawr) > 1 else "").upper()
+    arrear_start = None
+    for i in range(hdr_idx + 1, len(rows)):
+        row = rows[i]
+        sub = clean(row.get(sub_col, ''))
+        sub_u = sub.upper()
+        joined = ' '.join(clean(v) for v in row.values()).upper()
+        if 'ARREAR DRIVES' in joined:
+            arrear_start = i
+            break
         esd = None
-        if "CHILAPATHAR" in namev: esd = "CHILAPATHAR"
-        elif "JONAI" in namev: esd = "JONAI"
+        if 'CHILAPATHAR' in sub_u: esd = 'CHILAPATHAR'
+        elif 'JONAI' in sub_u: esd = 'JONAI'
         if not esd:
             continue
         rec = {"ESD": ESD_SHEET_NAMES.get(esd, esd), "Month": month_label, "As On": as_of}
-        for i, h in enumerate(headers):
-            if not h:
-                continue
-            key = "SL No" if i == 0 else ("Sub division" if i == 1 else h)
-            rec[key] = clean(rawr[i]) if i < len(rawr) else ""
-        rec["Sub division"] = ESD_SHEET_NAMES.get(esd, esd)
+        for cn, h in col_to_hdr.items():
+            key = 'SL No' if h.lower().startswith('sl') else ('Sub division' if 'sub division' in h.lower() else h)
+            rec[key] = clean(row.get(cn, ''))
+        rec['Sub division'] = ESD_SHEET_NAMES.get(esd, esd)
+        for k, v in list(rec.items()):
+            if isinstance(v, str) and re.fullmatch(r'\d+\.0+', v):
+                rec[k] = v.split('.')[0]
         antitheft.append(rec)
 
     arrear = []
-    start = None
-    for i, rawr in enumerate(rows):
-        joined = " ".join(clean(c) for c in rawr).upper()
-        if "ARREAR DRIVES" in joined:
-            start = i
-            break
-    if start is not None:
-        # Map ESD -> column index from the antitheft section (rows before arrear).
-        # In this sheet layout, arrear columns align with ESD rows: ESD at row N (1-based in list) => column N+1.
-        esd_cols = {}
-        for i, rawr in enumerate(rows[1:start], start=1):
-            namev = clean(rawr[1] if len(rawr) > 1 else "").upper()
-            if "CHILAPATHAR" in namev:
-                esd_cols["Chilapathar ESD"] = i + 1  # row 7 -> col 8
-            elif "JONAI" in namev:
-                esd_cols["Jonai ESD"] = i + 1
-
-        # Also accept explicit labels if present.
-        label_row = None
-        for rr in rows[start:start+3]:
-            vals = [clean(c) for c in rr]
-            if any(v.upper() in ("CHILAPATHAR","JONAI","CHILAPATHAR ESD","JONAI ESD") for v in vals):
-                label_row = vals
+    if arrear_start is not None:
+        arrear_hdr_idx = None
+        for i in range(arrear_start, min(arrear_start + 5, len(rows))):
+            vals = {cn: clean(v) for cn, v in rows[i].items()}
+            has_chil = any('CHILAPATHAR' in v.upper() for v in vals.values())
+            has_jon = any(v.upper() == 'JONAI' or 'JONAI' in v.upper() for v in vals.values())
+            if has_chil and has_jon:
+                arrear_hdr_idx = i
                 break
-
-        for rawr in rows[start+1:]:
-            metric = clean(rawr[1] if len(rawr) > 1 else "")
+        if arrear_hdr_idx is None:
+            for i in range(arrear_start, min(arrear_start + 4, len(rows))):
+                if clean(rows[i].get(2, '')).upper() == 'ARREAR DRIVES' and i + 1 < len(rows):
+                    arrear_hdr_idx = i + 1
+                    break
+        esd_col = {}
+        if arrear_hdr_idx is not None:
+            for cn, val in rows[arrear_hdr_idx].items():
+                hv = clean(val).upper().replace(' ESC', ' ESD')
+                if 'CHILAPATHAR' in hv:
+                    esd_col['Chilapathar ESD'] = cn
+                elif hv == 'JONAI' or hv.startswith('JONAI '):
+                    esd_col['Jonai ESD'] = cn
+        data_start = (arrear_hdr_idx + 1) if arrear_hdr_idx is not None else (arrear_start + 2)
+        for i in range(data_start, len(rows)):
+            row = rows[i]
+            metric = clean(row.get(2, ''))
             if not metric:
                 continue
             mu = metric.upper()
-            if mu in ("ARREAR DRIVES", "ARREAR DRIVES (CUMMULATIVE)"):
+            if mu in ('ARREAR DRIVES', 'ARREAR DRIVES (CUMMULATIVE)'):
                 continue
-            rowvals = [clean(c) for c in rawr]
-            def pick(esd_name):
-                if label_row:
-                    for ci, lab in enumerate(label_row):
-                        if esd_name.split()[0].upper() in lab.upper() and ci < len(rowvals):
-                            return rowvals[ci]
-                ci = esd_cols.get(esd_name)
-                if ci is not None and ci < len(rowvals):
-                    return rowvals[ci]
-                return ""
-            chil = pick("Chilapathar ESD")
-            jon = pick("Jonai ESD")
-            for esd, val in [("Chilapathar ESD", chil), ("Jonai ESD", jon)]:
-                arrear.append({"ESD": esd, "Month": month_label, "As On": as_of, "Metric": metric, "Value": val})
+            for esd_name, cn in [('Chilapathar ESD', esd_col.get('Chilapathar ESD')), ('Jonai ESD', esd_col.get('Jonai ESD'))]:
+                val = clean(row.get(cn, '')) if cn else ''
+                if re.fullmatch(r'\d+\.0+', val):
+                    val = val.split('.')[0]
+                arrear.append({"ESD": esd_name, "Month": month_label, "As On": as_of, "Metric": metric, "Value": val})
 
     return {
         "month_key": month_key,
