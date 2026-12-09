@@ -123,9 +123,9 @@ tbody tr.hu-selected:hover{background:#dcf2e3}
 .bar-val{position:absolute;right:8px;top:2px;font-weight:700;font-size:11px;color:#16324f}
 .bar-val.out{right:auto;left:8px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.3)}
 table{width:100%;border-collapse:collapse;font-size:12px}
-.table-wrap{max-height:440px;overflow:auto;border:1px solid var(--border);border-radius:8px}
-th,td{padding:8px 10px;text-align:right;border-bottom:1px solid #edf1f6;white-space:nowrap}
-th{background:#f7f9fc;color:#465c77;position:sticky;top:0;font-size:10.5px;text-transform:uppercase;letter-spacing:.4px;z-index:1}
+.table-wrap{max-height:440px;overflow:auto;border:1px solid #9aa5b1;border-radius:8px;background:#fff}
+th,td{padding:8px 10px;text-align:right;border:1px solid #d7dee8;white-space:nowrap}
+th{background:#163a5f;color:#fff;position:sticky;top:0;font-size:10.5px;text-transform:uppercase;letter-spacing:.4px;z-index:1}
 th:first-child,td:first-child,th.l,td.l{text-align:left}
 tbody tr:hover{background:#f6fbff}
 .ed-fx{position:relative;display:inline-block;width:18px;height:18px;flex:none;margin-right:6px;vertical-align:-4px}
@@ -691,8 +691,12 @@ body.mobile-view .modal-card{padding:18px}
         <div id="drivesAntitheftTable"></div>
       </div>
       <div class="section">
-        <div class="section-head"><h2>Arrear Drives</h2></div>
-        <div id="drivesArrearTable"></div>
+        <div class="section-head"><h2>Arrear Drives ? Chilapathar ESD</h2></div>
+        <div id="drivesArrearChilapatharTable"></div>
+      </div>
+      <div class="section">
+        <div class="section-head"><h2>Arrear Drives ? Jonai ESD</h2></div>
+        <div id="drivesArrearJonaiTable"></div>
       </div>
     </section>
   </main>
@@ -2016,10 +2020,10 @@ function renderDrives(){
     return n.includes('CHILAPATHAR') || n.includes('JONAI');
   });
   const aCols=['SL No','Sub division','No. of raid done','Theft Case detected','Amount involved','Assessment amount realised','No. of FIR Lodged','No of Case registered','Total Energy Considered as Theft (In Kwh)','Total No of cases where penalty is imposed'];
-  const aHdr=aCols.map(h=>'<th style="border:1px solid #9aa5b1;background:#163a5f;color:#fff;padding:7px 8px;text-align:'+(h==='Sub division'?'left':'center')+';white-space:nowrap">'+esc(h)+'</th>').join('');
-  let aHtml='<div class="table-wrap"><table class="pending-table" style="border-collapse:collapse;width:100%;font-size:12px"><thead><tr>'+aHdr+'</tr></thead><tbody>';
+  const aHdr=aCols.map(h=>'<th style="text-align:'+(h==='Sub division'?'left':'center')+';white-space:nowrap">'+esc(h)+'</th>').join('');
+  let aHtml='<div class="table-wrap"><table style="width:100%;font-size:12px"><thead><tr>'+aHdr+'</tr></thead><tbody>';
   if(!aRows.length){
-    aHtml+='<tr><td colspan="'+aCols.length+'" style="border:1px solid #d7dee8;padding:10px;color:#6b7c93">No antitheft rows found for Chilapathar/Jonai in this month.</td></tr>';
+    aHtml+='<tr><td colspan="'+aCols.length+'" style="padding:10px;color:#6b7c93;text-align:left">No antitheft rows found for Chilapathar/Jonai in this month.</td></tr>';
   } else {
     aRows.forEach((r,idx)=>{
       aHtml+='<tr>';
@@ -2027,7 +2031,7 @@ function renderDrives(){
         let v=r[h]; if(v==null) v='';
         if(h==='SL No') v=String(idx+1);
         const align=(h==='Sub division')?'left':'center';
-        aHtml+='<td style="border:1px solid #d7dee8;padding:6px 8px;text-align:'+align+'">'+esc(v)+'</td>';
+        aHtml+='<td style="text-align:'+align+'">'+esc(v)+'</td>';
       });
       aHtml+='</tr>';
     });
@@ -2035,29 +2039,32 @@ function renderDrives(){
   aHtml+='</tbody></table></div>';
   if(at) at.innerHTML=aHtml;
 
-  // Arrear table
-  const arRows=(m.arrear||[]).filter(r=>{
-    const n=String(r.ESD||'').toUpperCase();
-    return n.includes('CHILAPATHAR') || n.includes('JONAI');
-  });
-  const arCols=['Month','ESD','Metric','Value'];
-  const arHdr=arCols.map(h=>'<th style="border:1px solid #9aa5b1;background:#163a5f;color:#fff;padding:7px 8px;text-align:'+(h==='Value'?'right':'left')+';white-space:nowrap">'+esc(h)+'</th>').join('');
-  let arHtml='<div class="table-wrap"><table class="pending-table" style="border-collapse:collapse;width:100%;font-size:12px"><thead><tr>'+arHdr+'</tr></thead><tbody>';
-  if(!arRows.length){
-    arHtml+='<tr><td colspan="'+arCols.length+'" style="border:1px solid #d7dee8;padding:10px;color:#6b7c93">No arrear-drive rows found for Chilapathar/Jonai in this month.</td></tr>';
-  } else {
-    arRows.forEach(r=>{
-      arHtml+='<tr>';
-      arCols.forEach(h=>{
-        let v=r[h]; if(v==null) v='';
-        const align=(h==='Value')?'right':'left';
-        arHtml+='<td style="border:1px solid #d7dee8;padding:6px 8px;text-align:'+align+'">'+esc(v)+'</td>';
+  // Arrear tables - separate for Chilapathar and Jonai
+  function renderArrearTable(esdName, containerId){
+    const el=$(containerId);
+    if(!el) return;
+    const rows=(m.arrear||[]).filter(r=>String(r.ESD||'').toUpperCase().includes(esdName.toUpperCase().includes('CHILAPATHAR')?'CHILAPATHAR':'JONAI'));
+    const cols=['SL No','Month','Metric','Value'];
+    const hdr=cols.map(h=>'<th style="border:1px solid #9aa5b1;background:#163a5f;color:#fff;padding:7px 8px;text-align:'+(h==='Value'||h==='SL No'?'right':'left')+';white-space:nowrap">'+esc(h)+'</th>').join('');
+    let html='<div class="table-wrap"><table style="border-collapse:collapse;width:100%;font-size:12px"><thead><tr>'+hdr+'</tr></thead><tbody>';
+    if(!rows.length){
+      html+='<tr><td colspan="'+cols.length+'" style="border:1px solid #d7dee8;padding:10px;color:#6b7c93">No arrear-drive rows found for '+esc(esdName)+' in this month.</td></tr>';
+    } else {
+      rows.forEach((r,idx)=>{
+        html+='<tr>';
+        cols.forEach(h=>{
+          let v = (h==='SL No') ? String(idx+1) : (r[h]==null?'':r[h]);
+          const align=(h==='Value'||h==='SL No')?'right':'left';
+          html+='<td style="border:1px solid #d7dee8;padding:6px 8px;text-align:'+align+'">'+esc(v)+'</td>';
+        });
+        html+='</tr>';
       });
-      arHtml+='</tr>';
-    });
+    }
+    html+='</tbody></table></div>';
+    el.innerHTML=html;
   }
-  arHtml+='</tbody></table></div>';
-  if(ar) ar.innerHTML=arHtml;
+  renderArrearTable('Chilapathar ESD','#drivesArrearChilapatharTable');
+  renderArrearTable('Jonai ESD','#drivesArrearJonaiTable');
 }
 function exportDrivesXls(){
   const m=drivesMonthData();
@@ -2065,10 +2072,11 @@ function exportDrivesXls(){
   const aCols=['SL No','Sub division','No. of raid done','Theft Case detected','Amount involved','Assessment amount realised','No. of FIR Lodged','No of Case registered','Total Energy Considered as Theft (In Kwh)','Total No of cases where penalty is imposed'];
   const aRows=(m.antitheft||[]).filter(r=>{ const n=String(r.ESD||r['Sub division']||'').toUpperCase(); return n.includes('CHILAPATHAR')||n.includes('JONAI'); })
     .map((r,i)=>aCols.map(h=> h==='SL No' ? (i+1) : (r[h]==null?'':r[h])));
-  const arCols=['Month','ESD','Metric','Value'];
-  const arRows=(m.arrear||[]).filter(r=>{ const n=String(r.ESD||'').toUpperCase(); return n.includes('CHILAPATHAR')||n.includes('JONAI'); })
-    .map(r=>arCols.map(h=>r[h]==null?'':r[h]));
-  const sheets = xlsSheetXml('Antitheft', aCols, aRows) + xlsSheetXml('Arrear Drives', arCols, arRows);
+  const arCols=['SL No','Month','Metric','Value'];
+  const mkRows = (esdKey) => (m.arrear||[]).filter(r=>String(r.ESD||'').toUpperCase().includes(esdKey)).map((r,i)=>arCols.map(h=> h==='SL No' ? (i+1) : (r[h]==null?'':r[h])));
+  const sheets = xlsSheetXml('Antitheft', aCols, aRows)
+    + xlsSheetXml('Arrear Chilapathar', arCols, mkRows('CHILAPATHAR'))
+    + xlsSheetXml('Arrear Jonai', arCols, mkRows('JONAI'));
   const name='antitheft_arrear_'+(m.month_key||'month')+'.xls';
   xlsDownload(name, sheets);
 }
