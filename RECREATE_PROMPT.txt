@@ -1,0 +1,135 @@
+Recreate the CHILAPATHAR ED dashboard project in this folder:
+[PROJECT_FOLDER]
+
+Goal
+- Build a dashboard named exactly `CHILAPATHAR ED` for Chilapathar ED / Jonai ESD data.
+- Primary deliverables to create/update:
+  1. `seeth_dashboard_streamlit/` (Streamlit app + backend + UI + bundled snapshot)
+  2. `seeth_dashboard_android/CHILAPATHAR_ED_direct_gdrive.apk` (direct Google Drive Android build)
+- Do not create or modify unrelated projects. Keep changes inside the provided project folder.
+
+Tech / structure
+- Streamlit app files in `seeth_dashboard_streamlit/`:
+  - `streamlit_app.py` — Streamlit entry point. Embed the dashboard UI in a Streamlit component (scrollable iframe). Load data from the bundled compressed snapshot `dashboard_snapshot.json.gz` (no network on normal startup). Cache data in memory (`@st.cache_data`, ttl 15 min). If the snapshot is missing/stale in a way that breaks required data (no revenue rows, or missing `pending_service`), rebuild from Drive using `backend.py` and save the snapshot when writable.
+  - `backend.py` — data discovery/download/parse/rebuild logic for Google Drive/Sheet sources. Expose `build_data(force=False, quick=True/False as supported)`.
+  - `index.html` — the full dashboard UI (single-file HTML/CSS/JS).
+  - `progress_shim.js` — shared progress bar shim.
+  - `dashboard_snapshot.json.gz` — bundled gzip JSON snapshot used for fast startup/offline/static/android.
+  - `xlsx.full.min.js` — SheetJS library bundled locally (used where needed; exports must still work in embedded/static contexts).
+  - `apps_script/Code.gs` — Google Apps Script web-app bridge for high-units sheet sync.
+- Android project in `seeth_dashboard_android/`:
+  - Reuse the existing Android wrapper structure.
+  - The direct-GDrive APK loads the bundled snapshot immediately, then can fetch public Google Drive folders and the Google Sheet directly from the phone (no Streamlit server, no OAuth, no credentials/service account).
+  - Rebuild and place the updated APK at `seeth_dashboard_android/CHILAPATHAR_ED_direct_gdrive.apk`.
+
+Data sources (Google Drive / Sheet)
+- Root folder (remapped): https://drive.google.com/drive/folders/1NfeoCPedcGheKYiqmUJwjFHuD28QN4jM
+- APDCL PERFORMANCE REPORT: 1I0_CO2PkoJEDu752O88IC7T4334N0Ye0
+- BILLING REPORT (ESD subfolders): 1UetTtVlXowV2pBBgWFMkthI29EtTQBds
+- billingPaymentStatus: 1idS1fCbKUdd8AmimYT8F87y11ZoIHuQN
+- DAILY DATA (year/month/day CSVs): 1SBYvqRJT6lbQKA_c1pDmEk1jWYtiwpS0
+- Pending service connection (status-wise CSV/XLS): 1k-Yz4H9wCTYrfv9aEu1epnn9G6cyDHIg
+- Antitheft & Arrear Drives monthly sheets folder: 1hX_hBzwQC_FQ73gEgO9nKC19qYpM7xyS
+- NLEC REV DATA.xlsx: 1F8wPtoMcc_G3LahfKkPqmbtv47Gq3VVD
+- Legacy NLEC REV DATA sheet fallback: 1uYz9cpL0FH53cf13259DsRxfMMtrEZQY
+- High-units Google Sheet (write/read via Apps Script): https://docs.google.com/spreadsheets/d/1psJSCY8pRN1XI3gzrgKYnYomYrqZ3qjPGjRRsdxruZc
+- ESDs: CHILAPATHAR, JONAI. Display names: Chilapathar ESD, Jonai ESD.
+
+UI / layout
+- Header title: `CHILAPATHAR ED`. Subtitle: `Daily · Revenue · Billing · Outstanding`.
+- Header actions order: `📱 Mobile View / 🖥️ PC View` → `🔒 Admin / 🔓 Admin` → `↻ Refresh`.
+- Tabs (in order): `01 Daily Data`, `02 Revenue Data`, `03 Billing Data`, `04 Outstanding Data`, `05 Data`, `06 Antitheft & Arrear Drives`.
+- Keep the layout clean, readable, mobile-friendly, and fast. Mobile view stacks controls/cards and allows horizontal table scroll.
+- Admin-only UI is hidden until Admin login. Normal viewers see only dashboard data.
+
+Admin / passwords
+- Admin password: `40007735`.
+- After Admin login, show Admin-only sections (sources/references/formulas, Google Sheet sync config, high-units rule editor) and reveal Admin-only rule lines.
+- Pending Service Connection password: `CHED` (separate from Admin). It only unlocks the DATA tab content.
+
+Tab behaviour
+1. Daily
+- Show latest dated sub-division CSV by default. Independent ED and NLEC date selectors.
+- NLEC falls back to latest date when no dates checked. `↩ Current Date` resets to latest.
+- Daily columns must include: `Billing % | Currend Demand | Collection | Paid Consumer % | Collection %` (never `UNITS BILLED (MU)`).
+- Paid Consumer % = Paid Consumer Count (Consolidated) ÷ Total Billed × 100.
+
+2. Revenue
+- Revenue/performance from APDCL PERFORMANCE REPORT + NLEC REV DATA (BE/CE/AT&C).
+- Formulas: Billing % = Consumer Billed ÷ Billable Consumers × 100. AT&C Loss % = 100 − (BE% × CE% ÷ 100), verified against sheet value (±2 points).
+
+3. Billing
+- Source: BILLING REPORT folder (CHILAPATHAR / JONAI). Units from UNIB, billing mode from Updated By.
+- Show Billing quality snapshot, eSuvidha Billing %, category-wise 0 units, category-wise defective/estimated, eSuvidha summary, and consumer-wise billing exception details.
+- Add two sections:
+  - `PROBABLE HIGH UNITS BILLED — CHILAPATHAR`
+  - `PROBABLE HIGH UNITS BILLED — JONAI`
+- Place the **Admin-only High-units rule conditions** panel immediately above `PROBABLE HIGH UNITS BILLED — CHILAPATHAR` (not at the very top of the Billing tab). Also add an Admin-area shortcut button `Edit in Billing →` that jumps to this panel and briefly highlights it.
+- High-units columns: `Consumer No | Category | Connected Load | UNIB | Current Demand | Corrected Current Demand | Bill Type | Action`.
+- Default rule: `UNIB ÷ Connected Load ≥ 300 AND Current Demand ≥ 3000 AND Bill Type = NOR AND No. LOf Days ≤ 31`.
+- Admin can edit thresholds (ratio, current demand, bill type, days) and Apply/Reset; tables recalculate immediately. Store settings in localStorage (`edHighConditions`).
+- Candidate pool must support client-side filtering down to floor: ratio ≥ 100, demand ≥ 1000, days ≤ 31. Lower than floor needs a fresh Drive read/rebuild.
+- Show the active `Rule: ...` line under each high-units table only after Admin login.
+- Action column: `— Select — / Rectified / Correct / No Change`. Once selected, row is locked (light green). Only Admin can edit locked rows; Admin gets `Unlock`.
+- Corrected Current Demand is editable. For Rectified rows, refresh pulls latest Current Demand from Drive/source on refresh; keep Corrected Current Demand user-editable.
+- Each high-units section has search and export.
+
+4. Outstanding
+- Source: billingPaymentStatus. Ageing counted from Last Payment Date as on selected date (default latest/current as-on date).
+- No-payment buckets: full calendar months from Last Payment Date to selected as-on date (≥3, ≥6, >12).
+- Consumer table includes Phone No immediately after Consumer Name (source `Mobile No`). Search/CSV include it.
+- Filters: age, ESD, feeder, category, connection, meter, amount floor; GHOST and DUMMY feeders unchecked by default.
+
+5. Data (new)
+- Add a `05 Data` tab with a button named `PENDING SERVICE CONNECTION`.
+- Access requires password `CHED` (show password input + button; Enter key works). Wrong password shows an error; correct password unlocks and shows Export button.
+- Read pending-service data from Drive folder `1k-Yz4H9wCTYrfv9aEu1epnn9G6cyDHIg` (CHILAPATHAR.csv / JONAI.csv or matching files).
+- Display records grouped status-wise, with bordered tables and coloured headers.
+- Consumer No must display as a number with no decimal.
+- For each status tab/table, reset SL No from 1.
+- Export must produce separate XLS files for CHILAPATHAR and JONAI: `pending_service_connection_CHILAPATHAR.xls` and `pending_service_connection_JONAI.xls`.
+- Each exported file must be status-wise tabbed, include an `ALL STATUS` sheet, have borders and coloured heading row, and store Consumer No as a number with format `0` (no decimal). SL No resets from 1 in each status sheet.
+
+6. Antitheft & Arrear Drives
+- Add tab `06 Antitheft & Arrear Drives`.
+- Source folder: https://drive.google.com/drive/folders/1hX_hBzwQC_FQ73gEgO9nKC19qYpM7xyS (monthly Google Sheets).
+- On refresh/build, pull the compiled data from those monthly sheets and display data for `Chilapathar ESD` and `Jonai ESD` only.
+- Display month-wise (month selector), in bordered tables with coloured headings.
+- Show Antitheft and Arrear Drives sections separately.
+- Export XLS for the selected month.
+
+Exports / extraction
+- All file extraction/export buttons in the dashboard must export `.xls` (not CSV), with bordered cells and coloured heading row.
+- Keep download filenames sensible (based on table/key/name).
+- Numbers remain numbers where appropriate; displayed formatted values may remain text where needed.
+
+High-units Google Sheet sync
+- `↻ Refresh & Save` in high-units sections recalculates, writes current per-division table to tabs `CHILAPATHAR` and `JONAI`, and appends every refresh as a timestamped batch to `UPDATED DATA` in sheet `1psJSCY8pRN1XI3gzrgKYnYomYrqZ3qjPGjRRsdxruZc`.
+- Read back the newest batch and render what the sheet returned.
+- Apps Script web app (`apps_script/Code.gs`) is the write bridge. Dashboard stores `/exec` URL in localStorage (`edSheetEndpoint`).
+- Without URL / offline, save locally (`edHighSheetLocal`) and show clear status.
+- Keep history append-only; never overwrite UPDATED DATA history.
+
+Performance / robustness
+- Normal startup must be fast from bundled snapshot.
+- Refresh should check sources and rebuild only when needed; do not lose a good snapshot on temporary network failure.
+- Handle missing/changed Drive files gracefully.
+- Do not add secrets, OAuth, credentials, or service-account JSON to the dashboard/APK.
+
+Android direct APK
+- Build `CHILAPATHAR_ED_direct_gdrive.apk` from `seeth_dashboard_android`.
+- It must contain the current dashboard UI and the current `dashboard_snapshot.json.gz` (including `pending_service` data).
+- The DATA tab must work in the APK using the bundled snapshot.
+- Keep package/signing consistent with the existing direct build.
+
+Acceptance checks
+- Streamlit: `streamlit run streamlit_app.py` loads; tabs work; Admin login works; Billing shows High-units rule conditions only for Admin and only just above PROBABLE HIGH UNITS BILLED; rule lines are Admin-only; default counts match snapshot; Apply/Reset recalculates.
+- DATA tab: wrong password rejected; `CHED` unlocks; pending records show grouped status-wise with bordered/coloured tables; Consumer No has no decimal; SL No resets from 1 per status table.
+- Export XLS: every export downloads `.xls` with borders and coloured heading; pending export downloads separate CHILAPATHAR and JONAI files, each status-wise with ALL STATUS.
+- Android direct APK rebuilt after UI/data changes and contains the new DATA tab and snapshot.
+
+Important implementation notes
+- Use the real source folder IDs above.
+- Preserve existing dashboard behaviour unless this prompt changes it.
+- When changing UI, keep both the Streamlit source and the direct APK in sync.
+- After edits, rebuild/regenerate the snapshot/assets as needed and verify in a browser.

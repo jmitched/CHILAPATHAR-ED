@@ -45,6 +45,9 @@ F_BILL_ROOT = "1UetTtVlXowV2pBBgWFMkthI29EtTQBds"       # BILLING REPORT (ESD su
 F_OUTSTANDING = "1idS1fCbKUdd8AmimYT8F87y11ZoIHuQN"     # billingPaymentStatus
 F_DAILY = "1SBYvqRJT6lbQKA_c1pDmEk1jWYtiwpS0"           # DAILY DATA (year/month/day CSVs)
 F_PENDING = "1k-Yz4H9wCTYrfv9aEu1epnn9G6cyDHIg"         # Pending service connection (status-wise CSV/XLS)
+
+# Antitheft & Arrear Drives - monthly Google Sheets in Drive folder.
+F_ANTITHEFT = "1hX_hBzwQC_FQ73gEgO9nKC19qYpM7xyS"
 # Revenue sheet: prefer the xlsx in the new root folder; fall back to the
 # published Google Sheet if the file is unavailable.
 SHEET_FILE_ID = "1F8wPtoMcc_G3LahfKkPqmbtv47Gq3VVD"      # NLEC REV DATA.xlsx
@@ -1000,6 +1003,179 @@ def parse_pending_service(local, name, esd):
         "by_status": by_status,
     }
 
+
+
+def _parse_month_from_name(name):
+    txt = clean(name).replace("&#39;", "'").replace("&amp;", "&")
+    # e.g. Dec'26, NOV'26
+    m = re.search(r"\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\W*'?(\d{2,4})\b", txt, re.I)
+    if m:
+        mon = m.group(1)[:3].title()
+        yr = int(m.group(2))
+        if yr < 100: yr += 2000
+        try:
+            d = datetime.strptime(f"01 {mon} {yr}", "%d %b %Y")
+            return d.strftime("%Y-%m"), d.strftime("%B %Y")
+        except Exception:
+            pass
+    m = re.search(r"(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})", txt)
+    if m:
+        try:
+            yr = int(m.group(3)); yr = yr+2000 if yr < 100 else yr
+            d = datetime(yr, int(m.group(2)), int(m.group(1)))
+            return d.strftime("%Y-%m"), d.strftime("%B %Y")
+        except Exception:
+            pass
+    return "", clean(name)[:60]
+
+
+def parse_antitheft_arrear_sheet(file_id, name):
+    """Parse one monthly antitheft/arrear Google Sheet for Chilapathar & Jonai."""
+    url = f"https://docs.google.com/spreadsheets/d/{file_id}/gviz/tq?tqx=out:csv&gid=0"
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        raw = urllib.request.urlopen(req, timeout=30).read().decode("utf-8-sig", "replace")
+    except Exception:
+        url = f"https://docs.google.com/spreadsheets/d/{file_id}/export?format=csv&gid=0"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        raw = urllib.request.urlopen(req, timeout=30).read().decode("utf-8-sig", "replace")
+    rows = list(csv.reader(io.StringIO(raw)))
+    if not rows:
+        month_key, month_label = _parse_month_from_name(name)
+        return {"month_key": month_key, "month_label": month_label, "as_of": "", "antitheft": [], "arrear": [], "source_id": file_id, "source_name": name}
+
+    headers = [clean(h) for h in rows[0]]
+    header_text = clean(rows[0][0]) if rows and rows[0] else ""
+    m = re.search(r"(\d{1,2}[./-]\d{1,2}[./-]\d{2,4})", header_text)
+    as_of = ""
+    if m:
+        try:
+            d = datetime.strptime(m.group(1).replace("/", ".").replace("-", "."), "%d.%m.%Y")
+            as_of = d.strftime("%d.%m.%Y")
+        except Exception:
+            as_of = m.group(1)
+    month_key, month_label = _parse_month_from_name(name)
+    if not month_key and as_of:
+        try:
+            d = datetime.strptime(as_of, "%d.%m.%Y")
+            month_key, month_label = d.strftime("%Y-%m"), d.strftime("%B %Y")
+        except Exception:
+            pass
+    if not month_key:
+        d = date.today()
+        month_key, month_label = d.strftime("%Y-%m"), d.strftime("%B %Y")
+
+    antitheft = []
+    for rawr in rows[1:]:
+        namev = clean(rawr[1] if len(rawr) > 1 else "").upper()
+        esd = None
+        if "CHILAPATHAR" in namev: esd = "CHILAPATHAR"
+        elif "JONAI" in namev: esd = "JONAI"
+        if not esd:
+            continue
+        rec = {"ESD": ESD_SHEET_NAMES.get(esd, esd), "Month": month_label, "As On": as_of}
+        for i, h in enumerate(headers):
+            if not h:
+                continue
+            key = "SL No" if i == 0 else ("Sub division" if i == 1 else h)
+            rec[key] = clean(rawr[i]) if i < len(rawr) else ""
+        rec["Sub division"] = ESD_SHEET_NAMES.get(esd, esd)
+        antitheft.append(rec)
+
+    arrear = []
+    start = None
+    for i, rawr in enumerate(rows):
+        joined = " ".join(clean(c) for c in rawr).upper()
+        if "ARREAR DRIVES" in joined:
+            start = i
+            break
+    if start is not None:
+        # determine ESD column labels from nearby header rows
+        label_row = None
+        for rr in rows[start:start+3]:
+            vals = [clean(c) for c in rr]
+            if any(v.upper() in ("CHILAPATHAR","JONAI","CHILAPATHAR ESD","JONAI ESD") for v in vals):
+                label_row = vals
+                break
+        # fallback: use rows[start+1]
+        if label_row is None and start+1 < len(rows):
+            label_row = [clean(c) for c in rows[start+1]]
+
+        # collect metrics
+        for rawr in rows[start+1:]:
+            metric = clean(rawr[1] if len(rawr) > 1 else "")
+            if not metric:
+                continue
+            mu = metric.upper()
+            if mu in ("ARREAR DRIVES", "ARREAR DRIVES (CUMMULATIVE)"):
+                continue
+            # gather values by ESD column where possible
+            rowvals = [clean(c) for c in rawr]
+            chil = ""
+            jon = ""
+            if label_row:
+                for ci, lab in enumerate(label_row):
+                    lu = lab.upper()
+                    if "CHILAPATHAR" in lu and ci < len(rowvals):
+                        chil = rowvals[ci]
+                    if "JONAI" in lu and ci < len(rowvals):
+                        jon = rowvals[ci]
+            # fallback: look for first/second non-empty values after metric
+            if not chil and not jon:
+                vals = [(ci, rowvals[ci]) for ci in range(2, len(rowvals)) if rowvals[ci] != ""]
+                if len(vals) == 1:
+                    chil = jon = vals[0][1]
+                elif len(vals) >= 2:
+                    chil, jon = vals[0][1], vals[1][1]
+            for esd, val in [("Chilapathar ESD", chil), ("Jonai ESD", jon)]:
+                arrear.append({"ESD": esd, "Month": month_label, "As On": as_of, "Metric": metric, "Value": val})
+
+    return {
+        "month_key": month_key,
+        "month_label": month_label,
+        "as_of": as_of,
+        "antitheft": antitheft,
+        "arrear": arrear,
+        "source_id": file_id,
+        "source_name": name,
+    }
+
+
+def parse_antitheft_arrear():
+    """Read all monthly antitheft/arrear sheets from the Drive folder."""
+    entries = walk_files(F_ANTITHEFT, (".csv", ".xls", ".xlsx"))
+    # Also include Google Sheets (no extension) - walk_files filters by ext; list directly.
+    try:
+        raw_entries = list_folder(F_ANTITHEFT)
+    except Exception:
+        raw_entries = []
+    seen = set()
+    files = []
+    for e in entries:
+        fid = e.get("id")
+        if fid and fid not in seen:
+            seen.add(fid); files.append(e)
+    for e in raw_entries:
+        fid = e.get("id")
+        mime = (e.get("mimeType") or "").lower()
+        name = e.get("name","")
+        if not fid or fid in seen:
+            continue
+        # Include Google Sheets (often no extension/mimeType in this listing) and spreadsheet files.
+        if "spreadsheet" in mime or name.lower().endswith((".csv",".xls",".xlsx")) or True:
+            seen.add(fid); files.append({"id": fid, "name": name, "path": name, "mimeType": mime})
+
+    months = []
+    for f in files:
+        try:
+            m = parse_antitheft_arrear_sheet(f["id"], f.get("name",""))
+            if m:
+                months.append(m)
+        except Exception as e:
+            months.append({"month_key":"", "month_label": clean(f.get("name","")), "as_of":"", "antitheft":[], "arrear":[], "source_id": f.get("id"), "source_name": f.get("name",""), "error": str(e)})
+    # sort month desc
+    months.sort(key=lambda x: x.get("month_key") or "", reverse=True)
+    return {"source_folder_id": F_ANTITHEFT, "months": months, "pulled_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
 def parse_outstanding(local, name, esd, today):
     rows = workbook_rows(local, 39)
     if not rows:
@@ -1244,6 +1420,10 @@ def build_data(force=False, quick=False):
             if existing:
                 existing["generated_at"] = datetime.now(timezone.utc).isoformat()
                 existing["as_on_date"] = today.isoformat()
+                try:
+                    existing["antitheft_arrear"] = parse_antitheft_arrear()
+                except Exception:
+                    existing.setdefault("antitheft_arrear", {"months": [], "source_folder_id": F_ANTITHEFT})
                 with open(DATA_PATH, "w", encoding="utf-8") as f:
                     json.dump(existing, f, separators=(",", ":"))
                 save_meta(meta)
@@ -1295,6 +1475,13 @@ def build_data(force=False, quick=False):
             pending_service[esd] = parsed
             sources.append({"kind": f"Pending service connection - {esd.title()}", "name": name, "id": file_id})
 
+    antitheft_arrear = {"months": [], "source_folder_id": F_ANTITHEFT}
+    try:
+        antitheft_arrear = parse_antitheft_arrear()
+        sources.append({"kind": "Antitheft & Arrear Drives", "name": "Drive folder (monthly sheets)", "id": F_ANTITHEFT})
+    except Exception as e:
+        antitheft_arrear = {"months": [], "source_folder_id": F_ANTITHEFT, "error": str(e)}
+
     daily_dates = {}
     if daily_entries:
         for entry in daily_entries:
@@ -1336,6 +1523,7 @@ def build_data(force=False, quick=False):
         "sources": sources,
         "month_names": MONTH_NAMES,
         "pending_service": pending_service,
+        "antitheft_arrear": antitheft_arrear,
     }
     with open(DATA_PATH, "w", encoding="utf-8") as f:
         json.dump(payload, f, separators=(",", ":"))
