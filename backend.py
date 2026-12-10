@@ -8,6 +8,7 @@ Run:  python server.py    (or double-click run_dashboard.bat)
 """
 
 from __future__ import annotations
+import base64
 
 import csv
 import gzip
@@ -25,10 +26,12 @@ import urllib.request
 import warnings
 import zipfile
 import xml.etree.ElementTree as ET
+import webbrowser
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timezone
 
+from flask import Flask, Response, jsonify, request, send_from_directory
 
 warnings.filterwarnings("ignore", message="Workbook contains no default style")
 
@@ -47,9 +50,7 @@ F_BILL_ROOT = "1UetTtVlXowV2pBBgWFMkthI29EtTQBds"       # BILLING REPORT (ESD su
 F_OUTSTANDING = "1idS1fCbKUdd8AmimYT8F87y11ZoIHuQN"     # billingPaymentStatus
 F_DAILY = "1SBYvqRJT6lbQKA_c1pDmEk1jWYtiwpS0"           # DAILY DATA (year/month/day CSVs)
 F_PENDING = "1k-Yz4H9wCTYrfv9aEu1epnn9G6cyDHIg"         # Pending service connection (status-wise CSV/XLS)
-
-# Antitheft & Arrear Drives - monthly Google Sheets in Drive folder.
-F_ANTITHEFT = "1hX_hBzwQC_FQ73gEgO9nKC19qYpM7xyS"
+F_ANTITHEFT = "1hX_hBzwQC_FQ73gEgO9nKC19qYpM7xyS"  # Antitheft & Arrear Drives monthly sheets folder
 # Revenue sheet: prefer the xlsx in the new root folder; fall back to the
 # published Google Sheet if the file is unavailable.
 SHEET_FILE_ID = "1F8wPtoMcc_G3LahfKkPqmbtv47Gq3VVD"      # NLEC REV DATA.xlsx
@@ -64,7 +65,6 @@ SHEET_GID = "1244298181"  # AT&C Loss tab in the user's link
 ESDS = ("CHILAPATHAR", "JONAI")
 ESD_SHEET_NAMES = {"CHILAPATHAR": "Chilapathar ESD", "JONAI": "Jonai ESD"}
 AUTO_REFRESH_SECONDS = 15 * 60
-PARSE_CACHE_VERSION = 4
 UA = {"User-Agent": "Mozilla/5.0 (compatible; ESD-Tabbed-Dashboard/1.0)"}
 
 MONTHS = {
@@ -91,17 +91,16 @@ except (OSError, ValueError):
 
 
 # ---- Generic helpers ------------------------------------------------------
-def urlopen(url, headers=None, method="GET", timeout=30):
-    """Open a URL with a small retry budget so a refresh cannot hang for long."""
+def urlopen(url, headers=None, method="GET", timeout=90):
+    """Open a URL, retrying transient DNS/network failures."""
     req = urllib.request.Request(url, headers=headers or UA, method=method)
     last_error = None
-    for attempt in range(2):
+    for attempt in range(5):
         try:
             return urllib.request.urlopen(req, timeout=timeout)
         except Exception as exc:
             last_error = exc
-            if attempt == 0:
-                time.sleep(0.4)
+            time.sleep(0.6 * (attempt + 1))
     raise last_error
 
 
@@ -183,7 +182,7 @@ def save_meta(meta):
 # ---- Drive discovery / cache ----------------------------------------------
 def list_folder(folder_id):
     html = urlopen(
-        f"https://drive.google.com/embeddedfolderview?id={folder_id}", timeout=15
+        f"https://drive.google.com/embeddedfolderview?id={folder_id}", timeout=40
     ).read().decode("utf-8", "replace")
     entries = []
     for m in re.finditer(
@@ -193,24 +192,11 @@ def list_folder(folder_id):
     return entries
 
 
-def list_folders(folder_ids, max_workers=12):
-    """List several Drive folders in parallel."""
-    ids = list(folder_ids)
-    if not ids:
-        return []
-    with ThreadPoolExecutor(max_workers=min(max_workers, len(ids))) as pool:
-        return list(pool.map(list_folder, ids))
-
-
 ROOT_RESOLVED = False
 
 
 def resolve_root_sources(force=False):
-    """Resolve source folder/file IDs from the remapped root Drive folder.
-
-    The root folder is the only fixed ID: child folders are matched by name so
-    moving them to new Drive IDs does not need another code change.
-    """
+    """Resolve source folder/file IDs from the remapped root Drive folder."""
     global F_PERF, F_BILL_ROOT, F_OUTSTANDING, F_DAILY, SHEET_FILE_ID, ROOT_RESOLVED
     if ROOT_RESOLVED and not force:
         return
@@ -306,7 +292,6 @@ def discover():
     for e in walk_files(F_PENDING, (".csv", ".xls", ".xlsx")):
         esd = esd_from_path(e["name"], e.get("path"))
         if not esd:
-            # fallback: infer from filename tokens
             nm = (e.get("name") or "").upper()
             if "CHILA" in nm or "CHESD" in nm: esd = "CHILAPATHAR"
             elif "JONAI" in nm or "JESD" in nm: esd = "JONAI"
@@ -348,37 +333,29 @@ def daily_sources():
     """
     resolve_root_sources()
     grouped = {}
-    year_entries = [e for e in list_folder(F_DAILY)
-                    if not re.search(r"\.[A-Za-z0-9]{2,5}$", e["name"])]
-
-    months = []
-    for year_entry, month_entries in zip(
-        year_entries, list_folders((e["id"] for e in year_entries))
-    ):
+    for year_entry in list_folder(F_DAILY):
+        if re.search(r"\.[A-Za-z0-9]{2,5}$", year_entry["name"]):
+            continue
         ym = re.search(r"(20\d{2})", year_entry["name"])
         fallback_year = int(ym.group(1)) if ym else None
-        for month_entry in month_entries:
+        for month_entry in list_folder(year_entry["id"]):
             if re.search(r"\.[A-Za-z0-9]{2,5}$", month_entry["name"]):
                 continue
             month = next((MONTHS[w] for w in clean(month_entry["name"]).lower().split()
                           if w in MONTHS), None)
             ym = re.search(r"(20\d{2})", month_entry["name"])
             year = int(ym.group(1)) if ym else fallback_year
-            if month and year:
-                months.append((year, month, month_entry["id"]))
-
-    for (year, month, folder_id), entries in zip(
-        months, list_folders(m[2] for m in months)
-    ):
-        for entry in entries:
-            m = re.match(r"^(\d{1,2})\.csv$", entry["name"], re.I)
-            if not m:
+            if not month or not year:
                 continue
-            day = int(m.group(1))
-            key = f"{year:04d}-{month:02d}-{day:02d}"
-            rec = grouped.setdefault(key, {"date": key, "year": year,
-                                           "month": month, "day": day, "files": []})
-            rec["files"].append({"id": entry["id"], "name": entry["name"]})
+            for entry in list_folder(month_entry["id"]):
+                m = re.match(r"^(\d{1,2})\.csv$", entry["name"], re.I)
+                if not m:
+                    continue
+                day = int(m.group(1))
+                key = f"{year:04d}-{month:02d}-{day:02d}"
+                rec = grouped.setdefault(key, {"date": key, "year": year,
+                                               "month": month, "day": day, "files": []})
+                rec["files"].append({"id": entry["id"], "name": entry["name"]})
     return [grouped[k] for k in sorted(grouped)]
 
 
@@ -491,41 +468,24 @@ def build_daily_entry(entry, meta, force, sources):
 
 
 def head_token(file_id, url=None):
-    """One quick HEAD probe; failures fall back to the cached token."""
     url = url or f"https://drive.usercontent.google.com/download?id={file_id}&export=download&confirm=t"
     try:
-        req = urllib.request.Request(url, headers=UA, method="HEAD")
-        with urllib.request.urlopen(req, timeout=5) as h:
-            return f"{h.headers.get('Content-Length')}|{h.headers.get('Last-Modified') or h.headers.get('ETag')}"
+        h = urlopen(url, method="HEAD", timeout=40)
+        token = f"{h.headers.get('Content-Length')}|{h.headers.get('Last-Modified') or h.headers.get('ETag')}"
+        h.close()
+        return token
     except Exception:
         return None
 
 
-def prefetch_tokens(entries, meta, force=False, quick=False, always_check=None):
-    """Prepare download tokens.
-
-    quick=True probes every discovered file with a cheap HEAD request. Files
-    whose token is unchanged are not downloaded again. The build_data caller
-    supplies all source IDs in always_check so same-day edits to daily CSVs
-    are detected too.
-    """
+def prefetch_tokens(entries, meta, force=False):
     TOKEN_CACHE.clear()
     ids = {item[0] for item in entries}
-    always_check = set(always_check or ())
 
     def check(fid):
-        cached = meta.get(fid, {}).get("token")
-        if force:
-            TOKEN_CACHE[fid] = None
-        elif quick and cached and fid not in always_check:
-            TOKEN_CACHE[fid] = cached
-        else:
-            token = head_token(fid)
-            # If the HEAD probe fails, trust the cached token rather than
-            # re-downloading a file that is probably unchanged.
-            TOKEN_CACHE[fid] = token if token is not None else cached
+        TOKEN_CACHE[fid] = None if force else head_token(fid)
 
-    with ThreadPoolExecutor(max_workers=16) as pool:
+    with ThreadPoolExecutor(max_workers=6) as pool:
         list(pool.map(check, ids))
 
 
@@ -537,9 +497,9 @@ def acquire(file_id, name, kind, meta, force=False):
     if not force and token not in (None, "__unknown__") and token == cached.get("token") and os.path.exists(local):
         return local
     last_error = None
-    for attempt in range(2):
+    for attempt in range(3):
         try:
-            with urlopen(url, timeout=60) as r:
+            with urlopen(url, timeout=180) as r:
                 data = r.read()
                 token = f"{r.headers.get('Content-Length')}|{r.headers.get('Last-Modified')}"
             if len(data) < 10 or b"<title>Google Drive" in data[:4000]:
@@ -570,7 +530,7 @@ def sheet_rows_from_local(tab):
     if not SHEET_FILE_ID:
         return None
     try:
-        local = acquire(SHEET_FILE_ID, "NLEC REV DATA.xlsx", "sheet-file", {}, force=False)
+        local = acquire(SHEET_FILE_ID, "NLEC REV DATA.xlsx", "sheet-file", meta or {}, force)
         from openpyxl import load_workbook
 
         tmp = os.path.join(tempfile.gettempdir(), f"tabs_{os.path.basename(local)}.xlsx")
@@ -607,10 +567,10 @@ def acquire_sheet(tab, key, meta, force=False):
     """
     local = os.path.join(FILES_DIR, f"{key}.csv")
 
-    # Preferred source: xlsx file in the new root folder.
-    rows = sheet_rows_from_local(tab)
+    rows = sheet_rows_from_local(tab, meta=meta, force=force)
     if rows is not None:
-        token = f"local-xlsx|{SHEET_FILE_ID}|{len(rows)}"
+        source_token = meta.get(SHEET_FILE_ID, {}).get("token") if SHEET_FILE_ID else None
+        token = f"local-xlsx|{SHEET_FILE_ID}|{source_token}|{len(rows)}"
         cached = meta.get(key, {})
         if not force and token == cached.get("token") and os.path.exists(local):
             return local
@@ -623,13 +583,12 @@ def acquire_sheet(tab, key, meta, force=False):
                      "fetched": datetime.now(timezone.utc).isoformat()}
         return local
 
-    # Fallback: legacy published Google Sheet tabs.
     url = sheet_url(tab)
     token = None if force else head_token(None, url)
     cached = meta.get(key, {})
     if token and token == cached.get("token") and os.path.exists(local):
         return local
-    with urlopen(url, timeout=30) as r:
+    with urlopen(url, timeout=90) as r:
         data = r.read()
     token = f"{len(data)}|{r.headers.get('ETag')}"
     tmp = local + ".part"
@@ -644,7 +603,6 @@ def acquire_sheet(tab, key, meta, force=False):
 def workbook_rows(local, max_col, hard_limit=40000):
     """Read tabular source files used by billing/outstanding (xlsx/xls/csv)."""
     lower = str(local).lower()
-    # The cached file is stored as .bin; use metadata-aware sniffing too.
     try:
         with open(local, "rb") as f:
             head = f.read(4)
@@ -652,7 +610,6 @@ def workbook_rows(local, max_col, hard_limit=40000):
         head = b""
 
     if lower.endswith(".csv") or head.startswith(b"Date") or head.startswith(b"\xef\xbb\xbfDate"):
-        # Outstanding exports may be CSV with a different extension.
         import csv
         out, blanks = [], 0
         with open(local, "r", encoding="utf-8-sig", newline="") as f:
@@ -672,7 +629,6 @@ def workbook_rows(local, max_col, hard_limit=40000):
         return out
 
     if lower.endswith(".xls") and not head.startswith(b"PK"):
-        # Legacy BIFF .xls
         import xlrd
         wb = xlrd.open_workbook(local)
         sh = wb.sheet_by_index(0)
@@ -693,7 +649,6 @@ def workbook_rows(local, max_col, hard_limit=40000):
             out.append(vals)
         return out
 
-    # Default: XLSX (including .xls-named XLSX files).
     from openpyxl import load_workbook
 
     tmp = os.path.join(tempfile.gettempdir(), f"tabs_{os.path.basename(local)}.xlsx")
@@ -952,9 +907,7 @@ def parse_pending_service(local, name, esd):
     rows = read_any_table(local, name)
     if not rows:
         return None
-    # normalize headers
     headers = [clean(h) for h in rows[0]]
-    # drop fully empty trailing columns
     while headers and not headers[-1]:
         headers.pop()
     col = {norm_name(h): i for i, h in enumerate(headers) if h}
@@ -989,7 +942,6 @@ def parse_pending_service(local, name, esd):
         out_rows.append(rec)
     if not out_rows:
         return None
-    # status-wise grouping
     by_status = {}
     for r in out_rows:
         st = clean(r.get("Status")) or "UNKNOWN"
@@ -1009,7 +961,6 @@ def parse_pending_service(local, name, esd):
 
 def _parse_month_from_name(name):
     txt = clean(name).replace("&#39;", "'").replace("&amp;", "&")
-    # e.g. Dec'26, NOV'26
     m = re.search(r"\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\W*'?(\d{2,4})\b", txt, re.I)
     if m:
         mon = m.group(1)[:3].title()
@@ -1201,37 +1152,26 @@ def parse_antitheft_arrear_sheet(file_id, name):
 
 def parse_antitheft_arrear():
     """Read all monthly antitheft/arrear sheets from the Drive folder."""
-    entries = walk_files(F_ANTITHEFT, (".csv", ".xls", ".xlsx"))
-    # Also include Google Sheets (no extension) - walk_files filters by ext; list directly.
     try:
         raw_entries = list_folder(F_ANTITHEFT)
     except Exception:
         raw_entries = []
     seen = set()
     files = []
-    for e in entries:
-        fid = e.get("id")
-        if fid and fid not in seen:
-            seen.add(fid); files.append(e)
     for e in raw_entries:
         fid = e.get("id")
-        mime = (e.get("mimeType") or "").lower()
-        name = e.get("name","")
+        name = e.get("name", "")
         if not fid or fid in seen:
             continue
-        # Include Google Sheets (often no extension/mimeType in this listing) and spreadsheet files.
-        if "spreadsheet" in mime or name.lower().endswith((".csv",".xls",".xlsx")) or True:
-            seen.add(fid); files.append({"id": fid, "name": name, "path": name, "mimeType": mime})
-
+        seen.add(fid); files.append({"id": fid, "name": name, "path": name, "mimeType": e.get("mimeType", "")})
     months = []
     for f in files:
         try:
-            m = parse_antitheft_arrear_sheet(f["id"], f.get("name",""))
+            m = parse_antitheft_arrear_sheet(f["id"], f.get("name", ""))
             if m:
                 months.append(m)
         except Exception as e:
             months.append({"month_key":"", "month_label": clean(f.get("name","")), "as_of":"", "antitheft":[], "arrear":[], "source_id": f.get("id"), "source_name": f.get("name",""), "error": str(e)})
-    # sort month desc
     months.sort(key=lambda x: x.get("month_key") or "", reverse=True)
     return {"source_folder_id": F_ANTITHEFT, "months": months, "pulled_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
 def parse_outstanding(local, name, esd, today):
@@ -1349,143 +1289,17 @@ def parse_outstanding(local, name, esd, today):
     }
 
 
-# ---- Parse cache / fast refresh -------------------------------------------
-def source_signature(meta, file_id, local):
-    """Fingerprint a cached source file for the parsed-result cache."""
-    rec = meta.get(file_id, {})
-    try:
-        mtime = os.path.getmtime(local)
-    except OSError:
-        mtime = ""
-    return "|".join(str(x) for x in (
-        PARSE_CACHE_VERSION, rec.get("token"), rec.get("size"), mtime
-    ))
-
-
-def cached_parse(kind, file_id, signature, parser, *args):
-    """Reuse a previously parsed workbook unless the source actually changed."""
-    path = os.path.join(CACHE, f"parsed_{kind}_{file_id}.json")
-    if signature:
-        try:
-            with open(path, encoding="utf-8") as f:
-                item = json.load(f)
-            if (item.get("version") == PARSE_CACHE_VERSION and
-                    item.get("signature") == signature):
-                return item["data"]
-        except (OSError, ValueError, KeyError):
-            pass
-    data = parser(*args)
-    if data is not None:
-        tmp = path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump({"version": PARSE_CACHE_VERSION,
-                       "signature": signature, "data": data}, f,
-                      separators=(",", ":"))
-        os.replace(tmp, path)
-    return data
-
-
-def load_existing_payload():
-    """Load the last assembled payload from cache or the bundled snapshot.
-
-    Prefer the richer payload and, when both are equivalent, the most recently
-    generated one. A stale local cache must never replace a good bundled
-    snapshot (or lose high-units rows) during a quick refresh.
-    """
-    snapshot = os.path.join(BASE, "dashboard_snapshot.json.gz")
-    legacy_snapshot = os.path.abspath(os.path.join(BASE, os.pardir, "dashboard_snapshot.json.gz"))
-    candidates = (
-        (DATA_PATH, False),
-        (snapshot, True),
-        (legacy_snapshot, True),
-    )
-
-    def score(data):
-        billing = data.get("billing") or {}
-        reports = [r for months in billing.values() for r in months.values()]
-        high = sum(len(r.get("high_units") or []) for r in reports)
-        categorised = sum(
-            1 for r in reports
-            if any("category" in c for c in (r.get("high_units") or []))
-        )
-        return (
-            high,
-            categorised,
-            len(data.get("billing_months") or []),
-            len(data.get("daily_dates") or {}),
-            len(data.get("sources") or []),
-            str(data.get("generated_at") or ""),
-        )
-
-    best = None
-    best_score = None
-    for path, compressed in candidates:
-        try:
-            if compressed:
-                with gzip.open(path, "rt", encoding="utf-8") as f:
-                    data = json.load(f)
-            else:
-                with open(path, encoding="utf-8") as f:
-                    data = json.load(f)
-        except (OSError, ValueError):
-            continue
-        current = score(data)
-        if best is None or current > best_score:
-            best = data
-            best_score = current
-    return best
-
-
-def sheets_changed(meta):
-    """Check only the three Sheet tabs without downloading them."""
-    def check(item):
-        tab, key, _field = item
-        local = os.path.join(FILES_DIR, f"{key}.csv")
-        if not os.path.exists(local):
-            return True
-        token = head_token(None, sheet_url(tab))
-        return bool(token and token != meta.get(key, {}).get("token"))
-
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        return any(pool.map(check, SHEET_TABS))
-
-
 # ---- Build pipeline -------------------------------------------------------
-def build_data(force=False, quick=False):
+def build_data(force=False):
     today = date.today()
     meta = load_meta()
     found = discover()
     daily_entries = daily_sources()
     all_entries = [x for group in found.values() for x in group] + \
         [(f["id"], f["name"], None) for d in daily_entries for f in d["files"]]
-    # Probe every discovered source, including daily CSVs. A same-day CSV can
-    # be replaced in Drive without getting a new file ID; skipping its HEAD
-    # check would keep serving the old cached copy.
-    always_check = {x[0] for x in all_entries}
-    prefetch_tokens(all_entries, meta, force, quick, always_check)
-
-    if quick and not force:
-        # No source changed: skip every workbook parse and return the existing
-        # payload with a fresh timestamp. This keeps UI refresh under ~10 sec.
-        source_ids = {x[0] for x in all_entries}
-        changed = any(
-            not os.path.exists(os.path.join(FILES_DIR, f"{fid}.bin")) or
-            TOKEN_CACHE.get(fid) != meta.get(fid, {}).get("token")
-            for fid in source_ids
-        )
-        if not changed and not sheets_changed(meta):
-            existing = load_existing_payload()
-            if existing:
-                existing["generated_at"] = datetime.now(timezone.utc).isoformat()
-                existing["as_on_date"] = today.isoformat()
-                try:
-                    existing["antitheft_arrear"] = parse_antitheft_arrear()
-                except Exception:
-                    existing.setdefault("antitheft_arrear", {"months": [], "source_folder_id": F_ANTITHEFT})
-                with open(DATA_PATH, "w", encoding="utf-8") as f:
-                    json.dump(existing, f, separators=(",", ":"))
-                save_meta(meta)
-                return existing
+    if SHEET_FILE_ID:
+        all_entries.append((SHEET_FILE_ID, "NLEC REV DATA.xlsx", None))
+    prefetch_tokens(all_entries, meta, force)
 
     perf = {e: {} for e in ESDS}
     billing = {e: {} for e in ESDS}
@@ -1502,10 +1316,7 @@ def build_data(force=False, quick=False):
 
     for file_id, name, esd in found["billing"]:
         p = acquire(file_id, name, "billing", meta, force)
-        parsed = cached_parse(
-            "billing", file_id, source_signature(meta, file_id, p),
-            parse_billing_report, p, name, esd
-        )
+        parsed = parse_billing_report(p, name, esd)
         if parsed:
             existing = billing[esd].get(parsed["key"])
             if not existing or parsed["rows"] > existing["rows"]:
@@ -1514,10 +1325,7 @@ def build_data(force=False, quick=False):
 
     for file_id, name, esd in found["outstanding"]:
         p = acquire(file_id, name, "outstanding", meta, force)
-        parsed = cached_parse(
-            "outstanding", file_id, source_signature(meta, file_id, p),
-            parse_outstanding, p, name, esd, today
-        )
+        parsed = parse_outstanding(p, name, esd, today)
         if parsed:
             outstanding[esd] = parsed
             sources.append({"kind": f"Outstanding · {esd.title()}", "name": name, "id": file_id})
@@ -1525,20 +1333,10 @@ def build_data(force=False, quick=False):
     pending_service = {}
     for file_id, name, esd in found.get("pending", []):
         p = acquire(file_id, name, "pending", meta, force)
-        parsed = cached_parse(
-            "pending_service", file_id, source_signature(meta, file_id, p),
-            parse_pending_service, p, name, esd
-        )
+        parsed = parse_pending_service(p, name, esd)
         if parsed:
             pending_service[esd] = parsed
             sources.append({"kind": f"Pending service connection - {esd.title()}", "name": name, "id": file_id})
-
-    antitheft_arrear = {"months": [], "source_folder_id": F_ANTITHEFT}
-    try:
-        antitheft_arrear = parse_antitheft_arrear()
-        sources.append({"kind": "Antitheft & Arrear Drives", "name": "Drive folder (monthly sheets)", "id": F_ANTITHEFT})
-    except Exception as e:
-        antitheft_arrear = {"months": [], "source_folder_id": F_ANTITHEFT, "error": str(e)}
 
     daily_dates = {}
     if daily_entries:
@@ -1581,7 +1379,7 @@ def build_data(force=False, quick=False):
         "sources": sources,
         "month_names": MONTH_NAMES,
         "pending_service": pending_service,
-        "antitheft_arrear": antitheft_arrear,
+        "antitheft_arrear": (parse_antitheft_arrear() if True else {"months":[]}),
     }
     with open(DATA_PATH, "w", encoding="utf-8") as f:
         json.dump(payload, f, separators=(",", ":"))
@@ -1621,3 +1419,118 @@ def auto_loop():
             rebuild()
 
 
+app = Flask(__name__, static_folder=None)
+
+
+def dashboard_html():
+    """Serve the shared UI with the fetch progress bar injected."""
+    with open(os.path.join(BASE, "index.html"), "r", encoding="utf-8") as f:
+        html = f.read()
+    with open(os.path.join(BASE, "xlsx.full.min.js"), "rb") as f:
+        xlsx_b64 = base64.b64encode(f.read()).decode("ascii")
+    html = html.replace('<script src="xlsx.full.min.js"></script>',
+                        '<script src="data:text/javascript;base64,' + xlsx_b64 + '"></script>', 1)
+    with open(os.path.join(BASE, "progress_shim.js"), "r", encoding="utf-8") as f:
+        progress = f.read()
+
+    shim = """<script>
+(function () {
+  var P = window.__EDProgress;
+  if (P) P.show('Loading dashboard data…', 3000);
+  var realFetch = window.fetch ? window.fetch.bind(window) : null;
+
+  window.fetch = function (url, options) {
+    var pending = realFetch
+      ? realFetch(url, options)
+      : Promise.reject(new Error('fetch unavailable'));
+    var s = String(url || '');
+    if (s.indexOf('/api/refresh') === 0) {
+      if (P) {
+        P.hold();
+        P.show('Checking Google Drive…', 180000);
+      }
+      return pending.then(function (response) {
+        if (P) P.set('Dashboard updated', 100);
+        setTimeout(function () {
+          if (P) {
+            P.release();
+            P.hide();
+          }
+        }, 500);
+        return response;
+      }, function (error) {
+        if (P) {
+          P.release();
+          P.hide();
+        }
+        throw error;
+      });
+    }
+    if (s.indexOf('/api/data') === 0) {
+      return pending.then(function (response) {
+        if (P) P.hide();
+        return response;
+      });
+    }
+    return pending;
+  };
+})();
+</script>
+"""
+    return html.replace("</head>", "<script>\n" + progress + "\n</script>\n" + shim + "</head>", 1)
+
+
+@app.route("/")
+def index():
+    response = Response(dashboard_html(), mimetype="text/html")
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    return response
+
+
+_DATA_BYTES = {"key": None, "raw": None, "gz": None}
+
+
+def payload_bytes(data):
+    """Serialize once per data version and keep both raw and gzipped copies."""
+    key = data.get("generated_at")
+    if _DATA_BYTES["key"] != key or _DATA_BYTES["raw"] is None:
+        raw = json.dumps(data, separators=(",", ":")).encode("utf-8")
+        _DATA_BYTES.update(key=key, raw=raw,
+                           gz=gzip.compress(raw, compresslevel=6, mtime=0))
+    return _DATA_BYTES["raw"], _DATA_BYTES["gz"]
+
+
+@app.route("/api/data")
+def api_data():
+    data = STATE["data"] or rebuild()
+    if not data:
+        return jsonify({"error": "no data available"}), 503
+    raw, packed = payload_bytes(data)
+    if "gzip" in request.headers.get("Accept-Encoding", "").lower():
+        return Response(packed, mimetype="application/json",
+                        headers={"Content-Encoding": "gzip", "Cache-Control": "no-store"})
+    return Response(raw, mimetype="application/json", headers={"Cache-Control": "no-store"})
+
+
+@app.route("/api/refresh")
+def api_refresh():
+    data = rebuild(force=request.args.get("full") == "1")
+    return jsonify({"ok": bool(data), "generated_at": STATE["built_at"],
+                    "error": STATE["last_error"], "building": STATE["building"]})
+
+
+@app.route("/api/health")
+def api_health():
+    return jsonify({"ok": STATE["data"] is not None, "built_at": STATE["built_at"],
+                    "building": STATE["building"], "error": STATE["last_error"],
+                    "auto_refresh_seconds": AUTO_REFRESH_SECONDS})
+
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", "8766"))
+    print(f"\n  CHILAPATHAR ED -> http://localhost:{port}\n", flush=True)
+    threading.Thread(target=lambda: rebuild(), daemon=True).start()
+    threading.Thread(target=auto_loop, daemon=True).start()
+    if os.environ.get("NO_BROWSER") != "1":
+        threading.Timer(1.5, lambda: webbrowser.open(f"http://localhost:{port}")).start()
+    app.run(host="0.0.0.0", port=port, threaded=True, debug=False)
