@@ -31,7 +31,10 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timezone
 
-from flask import Flask, Response, jsonify, request, send_from_directory
+try:
+    from flask import Flask, Response, jsonify, request, send_from_directory
+except Exception:
+    Flask = Response = jsonify = request = send_from_directory = None
 
 warnings.filterwarnings("ignore", message="Workbook contains no default style")
 
@@ -1419,111 +1422,113 @@ def auto_loop():
             rebuild()
 
 
-app = Flask(__name__, static_folder=None)
+if Flask is not None:
+    app = Flask(__name__, static_folder=None)
 
 
-def dashboard_html():
-    """Serve the shared UI with the fetch progress bar injected."""
-    with open(os.path.join(BASE, "index.html"), "r", encoding="utf-8") as f:
-        html = f.read()
-    with open(os.path.join(BASE, "xlsx.full.min.js"), "rb") as f:
-        xlsx_b64 = base64.b64encode(f.read()).decode("ascii")
-    html = html.replace('<script src="xlsx.full.min.js"></script>',
-                        '<script src="data:text/javascript;base64,' + xlsx_b64 + '"></script>', 1)
-    with open(os.path.join(BASE, "progress_shim.js"), "r", encoding="utf-8") as f:
-        progress = f.read()
+    def dashboard_html():
+        """Serve the shared UI with the fetch progress bar injected."""
+        with open(os.path.join(BASE, "index.html"), "r", encoding="utf-8") as f:
+            html = f.read()
+        with open(os.path.join(BASE, "xlsx.full.min.js"), "rb") as f:
+            xlsx_b64 = base64.b64encode(f.read()).decode("ascii")
+        html = html.replace('<script src="xlsx.full.min.js"></script>',
+                            '<script src="data:text/javascript;base64,' + xlsx_b64 + '"></script>', 1)
+        with open(os.path.join(BASE, "progress_shim.js"), "r", encoding="utf-8") as f:
+            progress = f.read()
 
-    shim = """<script>
-(function () {
-  var P = window.__EDProgress;
-  if (P) P.show('Loading dashboard data…', 3000);
-  var realFetch = window.fetch ? window.fetch.bind(window) : null;
+        shim = """<script>
+    (function () {
+      var P = window.__EDProgress;
+      if (P) P.show('Loading dashboard data…', 3000);
+      var realFetch = window.fetch ? window.fetch.bind(window) : null;
 
-  window.fetch = function (url, options) {
-    var pending = realFetch
-      ? realFetch(url, options)
-      : Promise.reject(new Error('fetch unavailable'));
-    var s = String(url || '');
-    if (s.indexOf('/api/refresh') === 0) {
-      if (P) {
-        P.hold();
-        P.show('Checking Google Drive…', 180000);
-      }
-      return pending.then(function (response) {
-        if (P) P.set('Dashboard updated', 100);
-        setTimeout(function () {
+      window.fetch = function (url, options) {
+        var pending = realFetch
+          ? realFetch(url, options)
+          : Promise.reject(new Error('fetch unavailable'));
+        var s = String(url || '');
+        if (s.indexOf('/api/refresh') === 0) {
           if (P) {
-            P.release();
-            P.hide();
+            P.hold();
+            P.show('Checking Google Drive…', 180000);
           }
-        }, 500);
-        return response;
-      }, function (error) {
-        if (P) {
-          P.release();
-          P.hide();
+          return pending.then(function (response) {
+            if (P) P.set('Dashboard updated', 100);
+            setTimeout(function () {
+              if (P) {
+                P.release();
+                P.hide();
+              }
+            }, 500);
+            return response;
+          }, function (error) {
+            if (P) {
+              P.release();
+              P.hide();
+            }
+            throw error;
+          });
         }
-        throw error;
-      });
-    }
-    if (s.indexOf('/api/data') === 0) {
-      return pending.then(function (response) {
-        if (P) P.hide();
-        return response;
-      });
-    }
-    return pending;
-  };
-})();
-</script>
-"""
-    return html.replace("</head>", "<script>\n" + progress + "\n</script>\n" + shim + "</head>", 1)
+        if (s.indexOf('/api/data') === 0) {
+          return pending.then(function (response) {
+            if (P) P.hide();
+            return response;
+          });
+        }
+        return pending;
+      };
+    })();
+    </script>
+    """
+        return html.replace("</head>", "<script>\n" + progress + "\n</script>\n" + shim + "</head>", 1)
 
 
-@app.route("/")
-def index():
-    response = Response(dashboard_html(), mimetype="text/html")
-    response.headers["Cache-Control"] = "no-store, max-age=0"
-    return response
+    @app.route("/")
+    def index():
+        response = Response(dashboard_html(), mimetype="text/html")
+        response.headers["Cache-Control"] = "no-store, max-age=0"
+        return response
 
 
-_DATA_BYTES = {"key": None, "raw": None, "gz": None}
+    _DATA_BYTES = {"key": None, "raw": None, "gz": None}
 
 
-def payload_bytes(data):
-    """Serialize once per data version and keep both raw and gzipped copies."""
-    key = data.get("generated_at")
-    if _DATA_BYTES["key"] != key or _DATA_BYTES["raw"] is None:
-        raw = json.dumps(data, separators=(",", ":")).encode("utf-8")
-        _DATA_BYTES.update(key=key, raw=raw,
-                           gz=gzip.compress(raw, compresslevel=6, mtime=0))
-    return _DATA_BYTES["raw"], _DATA_BYTES["gz"]
+    def payload_bytes(data):
+        """Serialize once per data version and keep both raw and gzipped copies."""
+        key = data.get("generated_at")
+        if _DATA_BYTES["key"] != key or _DATA_BYTES["raw"] is None:
+            raw = json.dumps(data, separators=(",", ":")).encode("utf-8")
+            _DATA_BYTES.update(key=key, raw=raw,
+                               gz=gzip.compress(raw, compresslevel=6, mtime=0))
+        return _DATA_BYTES["raw"], _DATA_BYTES["gz"]
 
 
-@app.route("/api/data")
-def api_data():
-    data = STATE["data"] or rebuild()
-    if not data:
-        return jsonify({"error": "no data available"}), 503
-    raw, packed = payload_bytes(data)
-    if "gzip" in request.headers.get("Accept-Encoding", "").lower():
-        return Response(packed, mimetype="application/json",
-                        headers={"Content-Encoding": "gzip", "Cache-Control": "no-store"})
-    return Response(raw, mimetype="application/json", headers={"Cache-Control": "no-store"})
+    @app.route("/api/data")
+    def api_data():
+        data = STATE["data"] or rebuild()
+        if not data:
+            return jsonify({"error": "no data available"}), 503
+        raw, packed = payload_bytes(data)
+        if "gzip" in request.headers.get("Accept-Encoding", "").lower():
+            return Response(packed, mimetype="application/json",
+                            headers={"Content-Encoding": "gzip", "Cache-Control": "no-store"})
+        return Response(raw, mimetype="application/json", headers={"Cache-Control": "no-store"})
 
 
-@app.route("/api/refresh")
-def api_refresh():
-    data = rebuild(force=request.args.get("full") == "1")
-    return jsonify({"ok": bool(data), "generated_at": STATE["built_at"],
-                    "error": STATE["last_error"], "building": STATE["building"]})
+    @app.route("/api/refresh")
+    def api_refresh():
+        data = rebuild(force=request.args.get("full") == "1")
+        return jsonify({"ok": bool(data), "generated_at": STATE["built_at"],
+                        "error": STATE["last_error"], "building": STATE["building"]})
 
 
-@app.route("/api/health")
-def api_health():
-    return jsonify({"ok": STATE["data"] is not None, "built_at": STATE["built_at"],
-                    "building": STATE["building"], "error": STATE["last_error"],
-                    "auto_refresh_seconds": AUTO_REFRESH_SECONDS})
+    @app.route("/api/health")
+    def api_health():
+        return jsonify({"ok": STATE["data"] is not None, "built_at": STATE["built_at"],
+                        "building": STATE["building"], "error": STATE["last_error"],
+                        "auto_refresh_seconds": AUTO_REFRESH_SECONDS})
+
 
 
 if __name__ == "__main__":
