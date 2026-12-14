@@ -400,7 +400,7 @@ body.mobile-view .modal-card{padding:18px}
   setInterval(fit, 700);
 })();
 </script>
-<script src="xlsx.full.min.js"></script>
+
 </head>
 <body>
 <div class="app">
@@ -1879,7 +1879,14 @@ function renderOutstanding(){
       return {esd:e,name:r.name,m3:(b.m3||{}).count||0,m6:(b.m6||{}).count||0,m12:(b.m12||{}).count||0};
     })),'outAgeTable');
 
-  const baseAgeRows=recs.flatMap(({e,o})=>(o.ageing_consumers||[]).map(c=>{
+  const ageConsumers = (o)=>{
+    if(o.ageing_consumers_rows && o.ageing_consumers_cols){
+      const cols=o.ageing_consumers_cols;
+      return o.ageing_consumers_rows.map(r=>{ const c={}; cols.forEach((k,i)=>c[k]=r[i]); return c; });
+    }
+    return o.ageing_consumers||[];
+  };
+  const baseAgeRows=recs.flatMap(({e,o})=>ageConsumers(o).map(c=>{
     const months=elapsedMonths(c.paid,asOn);
     return {esd:esdTitle(e),consumer:c.consumer,name:c.name,phone:c.phone||'—',category:c.category,feeder:c.feeder,
       paid:c.paid,months,bucket:ageBucketLabel(months),status:c.status||'UNKNOWN',meter:c.meter||'UNKNOWN',

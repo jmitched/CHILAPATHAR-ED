@@ -255,12 +255,17 @@ def walk_files(folder_id, extensions, name_contains=None, max_depth=5):
     return found
 
 
+# Drive file/folder name aliases for ESD recognition (option).
+ESD_ALIASES = {
+    "CHILAPATHAR": ["chilapathar esd", "chilapathar", "chesd"],
+    "JONAI": ["jonai esd", "jonai", "jesd"],
+}
+
 def esd_from_text(text):
     lower = clean(text).lower()
-    if "chilapathar" in lower or "chesd" in lower:
-        return "CHILAPATHAR"
-    if "jonai" in lower or "jesd" in lower:
-        return "JONAI"
+    for esd, aliases in ESD_ALIASES.items():
+        if any(a in lower for a in aliases):
+            return esd
     return None
 
 
@@ -1089,9 +1094,11 @@ def parse_antitheft_arrear_sheet(file_id, name):
         if 'ARREAR DRIVES' in joined:
             arrear_start = i
             break
-        esd = None
-        if 'CHILAPATHAR' in sub_u: esd = 'CHILAPATHAR'
-        elif 'JONAI' in sub_u: esd = 'JONAI'
+        esd = esd_from_text(sub)
+        if not esd:
+            # fallback aliases
+            if 'CHESD' in sub_u or 'CHILAPATHAR' in sub_u: esd = 'CHILAPATHAR'
+            elif 'JESD' in sub_u or 'JONAI' in sub_u: esd = 'JONAI'
         if not esd:
             continue
         rec = {"ESD": ESD_SHEET_NAMES.get(esd, esd), "Month": month_label, "As On": as_of}
@@ -1123,9 +1130,9 @@ def parse_antitheft_arrear_sheet(file_id, name):
         if arrear_hdr_idx is not None:
             for cn, val in rows[arrear_hdr_idx].items():
                 hv = clean(val).upper().replace(' ESC', ' ESD')
-                if 'CHILAPATHAR' in hv:
+                if 'CHILAPATHAR' in hv or 'CHESD' in hv:
                     esd_col['Chilapathar ESD'] = cn
-                elif hv == 'JONAI' or hv.startswith('JONAI '):
+                elif hv == 'JONAI' or hv.startswith('JONAI ') or 'JESD' in hv:
                     esd_col['Jonai ESD'] = cn
         data_start = (arrear_hdr_idx + 1) if arrear_hdr_idx is not None else (arrear_start + 2)
         for i in range(data_start, len(rows)):
@@ -1288,7 +1295,8 @@ def parse_outstanding(local, name, esd, today):
             f: {k: {"count": v[0], "amount": round(v[1], 2)} for k, v in sorted(months.items())}
             for f, months in feeder_payment_months.items()
         },
-        "ageing_consumers": ageing_consumers,
+        "ageing_consumers_cols": ["esd","consumer","name","phone","category","feeder","outstanding","status","meter","indexed","paid"],
+        "ageing_consumers_rows": [[c.get("esd",""),c.get("consumer",""),c.get("name",""),c.get("phone",""),c.get("category",""),c.get("feeder",""),c.get("outstanding",0),c.get("status",""),c.get("meter",""),c.get("indexed",""),c.get("paid","")] for c in ageing_consumers],
     }
 
 

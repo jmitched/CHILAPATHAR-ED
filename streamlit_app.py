@@ -181,16 +181,17 @@ def get_data():
             pass  # read-only filesystem: in-memory cache still works
         return data
 
-    # Always refresh Antitheft & Arrear Drives from the source folder (small/fast).
-    # This avoids serving stale/wrong parsed data from an older snapshot.
-    try:
-        data["antitheft_arrear"] = backend.parse_antitheft_arrear()
+    # Self-heal only when antitheft/arrear is missing. (Manual Refresh rebuilds it.)
+    aa = data.get("antitheft_arrear")
+    if not isinstance(aa, dict) or not aa.get("months"):
         try:
-            save_snapshot(data)
+            data["antitheft_arrear"] = backend.parse_antitheft_arrear()
+            try:
+                save_snapshot(data)
+            except Exception:
+                pass
         except Exception:
-            pass
-    except Exception:
-        data.setdefault("antitheft_arrear", {"months": [], "source_folder_id": getattr(backend, "F_ANTITHEFT", "")})
+            data.setdefault("antitheft_arrear", {"months": [], "source_folder_id": getattr(backend, "F_ANTITHEFT", "")})
 
     # Existing snapshots still need to notice a new year folder or month. Probe
     # the folder tree at most every 30 minutes; never lose a good snapshot when
@@ -213,10 +214,9 @@ def get_data():
 def embedded_html(data) -> str:
     """Inject a compressed payload and a small fetch shim into the dashboard UI."""
     html = (HERE / "index.html").read_text(encoding="utf-8")
-    xlsx_lib = (HERE / "xlsx.full.min.js").read_text(encoding="utf-8")
-    html = html.replace('<script src="xlsx.full.min.js"></script>', '<script src="data:text/javascript;base64,' + _b64.b64encode(xlsx_lib.encode("utf-8")).decode("ascii") + '"></script>', 1)
+    # Note: export uses built-in SpreadsheetML XML (xlsDownload), not SheetJS.
     raw = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    payload = base64.b64encode(gzip.compress(raw, compresslevel=6, mtime=0)).decode("ascii")
+    payload = base64.b64encode(gzip.compress(raw, compresslevel=9, mtime=0)).decode("ascii")
 
     shim = """__PROGRESS_SHIM__<script>
 window.__PAYLOAD_GZ__ = "__PAYLOAD__";
