@@ -214,6 +214,11 @@ def get_data():
 def embedded_html(data) -> str:
     """Inject a compressed payload and a small fetch shim into the dashboard UI."""
     html = (HERE / "index.html").read_text(encoding="utf-8")
+    # Embed logo for srcdoc (relative path won't resolve inside component iframe).
+    logo_path = HERE / "apdcl_logo.png"
+    if logo_path.exists():
+        logo_b64 = base64.b64encode(logo_path.read_bytes()).decode("ascii")
+        html = html.replace('src="apdcl_logo.png"', 'src="data:image/png;base64,' + logo_b64 + '"', 1)
     # Note: export uses built-in SpreadsheetML XML (xlsDownload), not SheetJS.
     raw = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     payload = base64.b64encode(gzip.compress(raw, compresslevel=9, mtime=0)).decode("ascii")
