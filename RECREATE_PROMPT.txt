@@ -90,7 +90,7 @@ Tab behaviour
 - Display records grouped status-wise, with bordered tables and coloured headers.
 - Consumer No must display as a number with no decimal.
 - For each status tab/table, reset SL No from 1.
-- Export must produce separate XLS files for CHILAPATHAR and JONAI: `pending_service_connection_CHILAPATHAR.xls` and `pending_service_connection_JONAI.xls`.
+- Export must produce separate XLS files for CHILAPATHAR and JONAI: `pending_service_connection_CHILAPATHAR.xlsx` and `pending_service_connection_JONAI.xlsx`.
 - Each exported file must be status-wise tabbed, include an `ALL STATUS` sheet, have borders and coloured heading row, and store Consumer No as a number with format `0` (no decimal). SL No resets from 1 in each status sheet.
 
 6. Antitheft & Arrear Drives
@@ -105,7 +105,7 @@ Tab behaviour
 - Export XLS for the selected month (bordered/coloured) with sheets: `Antitheft`, `Arrear Chilapathar`, `Arrear Jonai`.
 
 Exports / extraction
-- All file extraction/export buttons in the dashboard must export `.xls` (not CSV), with bordered cells and coloured heading row.
+- All file extraction/export buttons in the dashboard must export Excel `.xlsx` (mobile-compatible OOXML), with bordered cells and coloured heading row.
 - Keep download filenames sensible (based on table/key/name).
 - Numbers remain numbers where appropriate; displayed formatted values may remain text where needed.
 
