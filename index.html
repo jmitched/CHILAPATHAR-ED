@@ -522,6 +522,7 @@ body.mobile-view .modal-card{padding:18px}
           <h2>PROBABLE HIGH UNITS BILLED — CHILAPATHAR</h2>
           <div class="filters">
             <select id="billHighSortChilapathar" title="Sort by Current Demand"><option value="">Sort: Current Demand</option><option value="desc">Current Demand: High to Low</option><option value="asc">Current Demand: Low to High</option></select>
+            <select id="billHighCatChilapathar" title="Filter by Category"><option value="">All Categories</option></select>
             <input id="billHighSearchChilapathar" type="search" placeholder="Search consumer no., bill type" title="Search probable high units billed · Chilapathar">
             <button class="export hu-sync" id="billHighSyncChilapathar" type="button" title="Recalculate the high-units table, save it to the Google Sheet and display the saved data">↻ Refresh &amp; Save</button>
             <button class="export" data-export="billHighTableChilapathar">Export XLS</button>
@@ -536,6 +537,7 @@ body.mobile-view .modal-card{padding:18px}
           <h2>PROBABLE HIGH UNITS BILLED — JONAI</h2>
           <div class="filters">
             <select id="billHighSortJonai" title="Sort by Current Demand"><option value="">Sort: Current Demand</option><option value="desc">Current Demand: High to Low</option><option value="asc">Current Demand: Low to High</option></select>
+            <select id="billHighCatJonai" title="Filter by Category"><option value="">All Categories</option></select>
             <input id="billHighSearchJonai" type="search" placeholder="Search consumer no., bill type" title="Search probable high units billed · Jonai">
             <button class="export hu-sync" id="billHighSyncJonai" type="button" title="Recalculate the high-units table, save it to the Google Sheet and display the saved data">↻ Refresh &amp; Save</button>
             <button class="export" data-export="billHighTableJonai">Export XLS</button>
@@ -1748,11 +1750,25 @@ function renderBilling(){
     if (sortVal === 'asc') base.sort((a,b)=>(num(a.current_demand)||0)-(num(b.current_demand)||0) || String(a.consumer).localeCompare(String(b.consumer)));
     else if (sortVal === 'desc') base.sort((a,b)=>(num(b.current_demand)||0)-(num(a.current_demand)||0) || String(a.consumer).localeCompare(String(b.consumer)));
     else base.sort((a,b)=>b.ratio-a.ratio||String(a.consumer).localeCompare(String(b.consumer)));
+
+    const catStateKey = 'billHighCat' + (esd==='CHILAPATHAR'?'Chilapathar':'Jonai');
+    const catEl = document.getElementById(catStateKey);
+    const cats = [...new Set(base.map(r=>String(r.category||'UNKNOWN')))].sort((a,b)=>a.localeCompare(b));
+    const catValRaw = (catEl && catEl.value) || S[catStateKey] || '';
+    const catVal = cats.includes(catValRaw) ? catValRaw : '';
+    S[catStateKey] = catVal;
+    if (catEl) {
+      catEl.innerHTML = '<option value="">All Categories</option>' + cats.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');
+      catEl.value = catVal;
+    }
+
     $(searchId).value=S[stateKey];
     if (sortEl) sortEl.value = sortVal;
     const q=(S[stateKey]||'').trim().toLowerCase();
-    const matched=base.filter(r=>!q||[r.consumer,r.category,r.bill_type]
-      .some(v=>String(v||'').toLowerCase().includes(q)));
+    const matched=base.filter(r=>{
+      if (catVal && String(r.category||'UNKNOWN') !== catVal) return false;
+      return !q||[r.consumer,r.category,r.bill_type].some(v=>String(v||'').toLowerCase().includes(q));
+    });
     const exportRows=matched.map(r=>{
       const key=highKey(r.esd,r.month,r.consumer);
       const edit=HIGH_EDITS[key]||{};
@@ -2429,6 +2445,8 @@ function bind(){
 
   const hsC=document.getElementById('billHighSortChilapathar'); if(hsC) hsC.addEventListener('change',e=>{S.billHighSortChilapathar=e.target.value;saveUiState();renderBilling();});
   const hsJ=document.getElementById('billHighSortJonai'); if(hsJ) hsJ.addEventListener('change',e=>{S.billHighSortJonai=e.target.value;saveUiState();renderBilling();});
+  const hcC=document.getElementById('billHighCatChilapathar'); if(hcC) hcC.addEventListener('change',e=>{S.billHighCatChilapathar=e.target.value;saveUiState();renderBilling();});
+  const hcJ=document.getElementById('billHighCatJonai'); if(hcJ) hcJ.addEventListener('change',e=>{S.billHighCatJonai=e.target.value;saveUiState();renderBilling();});
   $$('[data-dd-toggle]').forEach(b=>b.onclick=e=>{
     e.stopPropagation();
     const box=b.closest('.dropdown');
