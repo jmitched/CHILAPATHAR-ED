@@ -521,6 +521,7 @@ body.mobile-view .modal-card{padding:18px}
         <div class="section-head">
           <h2>PROBABLE HIGH UNITS BILLED — CHILAPATHAR</h2>
           <div class="filters">
+            <select id="billHighSortChilapathar" title="Sort by Current Demand"><option value="">Sort: Current Demand</option><option value="desc">Current Demand: High to Low</option><option value="asc">Current Demand: Low to High</option></select>
             <input id="billHighSearchChilapathar" type="search" placeholder="Search consumer no., bill type" title="Search probable high units billed · Chilapathar">
             <button class="export hu-sync" id="billHighSyncChilapathar" type="button" title="Recalculate the high-units table, save it to the Google Sheet and display the saved data">↻ Refresh &amp; Save</button>
             <button class="export" data-export="billHighTableChilapathar">Export XLS</button>
@@ -534,6 +535,7 @@ body.mobile-view .modal-card{padding:18px}
         <div class="section-head">
           <h2>PROBABLE HIGH UNITS BILLED — JONAI</h2>
           <div class="filters">
+            <select id="billHighSortJonai" title="Sort by Current Demand"><option value="">Sort: Current Demand</option><option value="desc">Current Demand: High to Low</option><option value="asc">Current Demand: Low to High</option></select>
             <input id="billHighSearchJonai" type="search" placeholder="Search consumer no., bill type" title="Search probable high units billed · Jonai">
             <button class="export hu-sync" id="billHighSyncJonai" type="button" title="Recalculate the high-units table, save it to the Google Sheet and display the saved data">↻ Refresh &amp; Save</button>
             <button class="export" data-export="billHighTableJonai">Export XLS</button>
@@ -1342,7 +1344,19 @@ function xlsDownload(fileName, sheetsXml){
   const xml='<?xml version="1.0"?><?mso-application progid="Excel.Sheet"?>'
     +'<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">'
     +xlsStyles()+sheetsXml+'</Workbook>';
-  const blob=new Blob(['\ufeff'+xml],{type:'application/vnd.ms-excel'});
+  const content='\ufeff'+xml;
+
+  // Android WebView: blob downloads are unreliable; use native bridge.
+  try {
+    const ab = window.AndroidBridge;
+    if (ab && typeof ab.saveBase64File === 'function') {
+      const b64 = btoa(unescape(encodeURIComponent(content)));
+      const res = ab.saveBase64File(fileName, b64, 'application/vnd.ms-excel');
+      if (String(res).indexOf('error:') !== 0) return;
+    }
+  } catch (e) { console.warn('Android save failed, falling back', e); }
+
+  const blob=new Blob([content],{type:'application/vnd.ms-excel'});
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=fileName; a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
@@ -1618,8 +1632,15 @@ function renderBilling(){
         connected_load:num(s.connected_load),units:num(s.units),
         current_demand:num(s.current_demand),bill_type:s.bill_type||'',ratio:num(s.ratio)});
     });
-    base.sort((a,b)=>b.ratio-a.ratio||String(a.consumer).localeCompare(String(b.consumer)));
+    const sortStateKey = 'billHighSort' + (esd==='CHILAPATHAR'?'Chilapathar':'Jonai');
+    const sortEl = document.getElementById(sortStateKey);
+    const sortVal = (sortEl && sortEl.value) || S[sortStateKey] || '';
+    S[sortStateKey] = sortVal;
+    if (sortVal === 'asc') base.sort((a,b)=>(num(a.current_demand)||0)-(num(b.current_demand)||0) || String(a.consumer).localeCompare(String(b.consumer)));
+    else if (sortVal === 'desc') base.sort((a,b)=>(num(b.current_demand)||0)-(num(a.current_demand)||0) || String(a.consumer).localeCompare(String(b.consumer)));
+    else base.sort((a,b)=>b.ratio-a.ratio||String(a.consumer).localeCompare(String(b.consumer)));
     $(searchId).value=S[stateKey];
+    if (sortEl) sortEl.value = sortVal;
     const q=(S[stateKey]||'').trim().toLowerCase();
     const matched=base.filter(r=>!q||[r.consumer,r.category,r.bill_type]
       .some(v=>String(v||'').toLowerCase().includes(q)));
@@ -2295,6 +2316,9 @@ function bind(){
   $('#billIssueSearch').addEventListener('input',e=>{S.billIssueSearch=e.target.value;saveUiState();renderBilling();});
   $('#billHighSearchChilapathar').addEventListener('input',e=>{S.billHighSearchChilapathar=e.target.value;saveUiState();renderBilling();});
   $('#billHighSearchJonai').addEventListener('input',e=>{S.billHighSearchJonai=e.target.value;saveUiState();renderBilling();});
+
+  const hsC=document.getElementById('billHighSortChilapathar'); if(hsC) hsC.addEventListener('change',e=>{S.billHighSortChilapathar=e.target.value;saveUiState();renderBilling();});
+  const hsJ=document.getElementById('billHighSortJonai'); if(hsJ) hsJ.addEventListener('change',e=>{S.billHighSortJonai=e.target.value;saveUiState();renderBilling();});
   $$('[data-dd-toggle]').forEach(b=>b.onclick=e=>{
     e.stopPropagation();
     const box=b.closest('.dropdown');
