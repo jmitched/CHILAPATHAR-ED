@@ -1826,11 +1826,6 @@ function renderBilling(){
     const el=document.getElementById(id); if(el) el.textContent=ruleLabel;
   });
 
-  if(!window.BILL_ISSUE_READY){
-    $('#billConsumerHint').innerHTML='Press <b>Load / Compute Data</b> to process consumer-wise 0 / &lt;10 units &amp; defective billing details.';
-    TABLES.billIssueTable={cols:[],rows:[],viewRows:[],limit:ROW_PAGE};
-    renderTable('billIssueTable');
-  } else {
   const baseIssueRows=rows.flatMap(r=>(r.consumers||[]).map(c=>({
     esd:esdTitle(c.esd||r.esd),month:monthLabel(r.key),consumer:c.consumer,name:c.name,
     category:c.category,bill_date:c.bill_date,status:c.status||'UNKNOWN',meter:c.meter||'UNKNOWN',
@@ -1885,7 +1880,12 @@ function renderBilling(){
     {key:'units',label:'Units billed'},{key:'issues',label:'Issues',l:true}
   ];
   const issueDisplay=issueRows.map(r=>({...r,issues:issuesOf(r)}));
-  table('billIssueTable',issueCols,issueDisplay,'billIssueTable',issueDisplay);
+  if(!window.BILL_ISSUE_READY){
+    $('#billConsumerHint').innerHTML='Details ready. Press <b>Load / Compute Data</b> to show consumer-wise 0 / &lt;10 units &amp; defective billing details table.';
+    TABLES.billIssueTable={cols:issueCols,rows:[],viewRows:[],limit:ROW_PAGE};
+    renderTable('billIssueTable');
+  } else {
+    table('billIssueTable',issueCols,issueDisplay,'billIssueTable',issueDisplay);
   }
 }
 
@@ -2037,20 +2037,12 @@ function renderOutstanding(){
     })),'outAgeTable');
 
   const ageConsumers = (o)=>{
-    if(!window.OUT_AGE_READY) return [];
     if(o.ageing_consumers_rows && o.ageing_consumers_cols){
       const cols=o.ageing_consumers_cols;
       return o.ageing_consumers_rows.map(r=>{ const c={}; cols.forEach((k,i)=>c[k]=r[i]); return c; });
     }
     return o.ageing_consumers||[];
   };
-  if(!window.OUT_AGE_READY){
-    const total=recs.reduce((s,x)=>{
-      const o=x.o||{}; return s + ((o.ageing_consumers_rows||o.ageing_consumers||[]).length);
-    },0);
-    const hint=document.getElementById('outConsumerHint');
-    if(hint) hint.innerHTML='Consumer ageing detail not loaded yet ('+total.toLocaleString('en-IN')+' records). Press <b>Load / Compute Data</b>.';
-  }
   const baseAgeRows=recs.flatMap(({e,o})=>ageConsumers(o).map(c=>{
     const months=elapsedMonths(c.paid,asOn);
     return {esd:esdTitle(e),consumer:c.consumer,name:c.name,phone:c.phone||'—',category:c.category,feeder:c.feeder,
@@ -2119,13 +2111,16 @@ function renderOutstanding(){
     {key:'status',label:'Connection',l:true},{key:'meter',label:'Meter',l:true},
     {key:'outstanding',label:'Outstanding'}
   ];
-  table('outConsumerAgeTable',ageCols,
-    ageRows.map(r=>({...r,outstanding:money(r.outstanding),months:fmt(r.months)})),
-    'outConsumerAgeTable',ageRows);
   if(!window.OUT_AGE_READY){
-    const total=recs.reduce((s,x)=>{ const o=x.o||{}; return s + ((o.ageing_consumers_rows||o.ageing_consumers||[]).length); },0);
+    TABLES.outConsumerAgeTable={cols:ageCols,rows:[],viewRows:[],limit:20};
+    renderTable('outConsumerAgeTable');
+    const total=baseAgeRows.length;
     const hint=document.getElementById('outConsumerHint');
-    if(hint) hint.innerHTML='Consumer ageing detail not loaded yet ('+total.toLocaleString('en-IN')+' records). Press <b>Load / Compute Data</b>.';
+    if(hint) hint.innerHTML='Consumer ageing detail ready ('+total.toLocaleString('en-IN')+' records). Press <b>Load / Compute Data</b> to show the table.';
+  } else {
+    table('outConsumerAgeTable',ageCols,
+      ageRows.map(r=>({...r,outstanding:money(r.outstanding),months:fmt(r.months)})),
+      'outConsumerAgeTable',ageRows);
   }
 }
 
