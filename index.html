@@ -651,6 +651,7 @@ body.mobile-view .modal-card{padding:18px}
               <option value="consumer">Sort: consumer no.</option>
             </select>
             <input id="outAgeSearch" type="search" placeholder="Search no., name, category, feeder" title="Search consumer details">
+            <button class="export" id="outLoadBtn" type="button">Load / Compute Data</button>
             <button class="export" data-export="outConsumerAgeTable">Export XLS</button>
           </div>
         </div>
@@ -2027,12 +2028,20 @@ function renderOutstanding(){
     })),'outAgeTable');
 
   const ageConsumers = (o)=>{
+    if(!window.OUT_AGE_READY) return [];
     if(o.ageing_consumers_rows && o.ageing_consumers_cols){
       const cols=o.ageing_consumers_cols;
       return o.ageing_consumers_rows.map(r=>{ const c={}; cols.forEach((k,i)=>c[k]=r[i]); return c; });
     }
     return o.ageing_consumers||[];
   };
+  if(!window.OUT_AGE_READY){
+    const total=recs.reduce((s,x)=>{
+      const o=x.o||{}; return s + ((o.ageing_consumers_rows||o.ageing_consumers||[]).length);
+    },0);
+    const hint=document.getElementById('outConsumerHint');
+    if(hint) hint.innerHTML='Consumer ageing detail not loaded yet ('+total.toLocaleString('en-IN')+' records). Press <b>Load / Compute Data</b>.';
+  }
   const baseAgeRows=recs.flatMap(({e,o})=>ageConsumers(o).map(c=>{
     const months=elapsedMonths(c.paid,asOn);
     return {esd:esdTitle(e),consumer:c.consumer,name:c.name,phone:c.phone||'—',category:c.category,feeder:c.feeder,
@@ -2429,6 +2438,14 @@ function bind(){
   $('#outAgeSort').addEventListener('change',e=>{S.outAgeSort=e.target.value;renderOutstanding();});
   $('#outAgeSearch').addEventListener('input',e=>{S.outAgeSearch=e.target.value;renderOutstanding();});
   $('#outAgeMinAmount').addEventListener('input',e=>{S.outAgeMinAmount=e.target.value;renderOutstanding();});
+  const outLoadBtn=document.getElementById('outLoadBtn');
+  if(outLoadBtn) outLoadBtn.onclick=async()=>{
+    outLoadBtn.disabled=true; outLoadBtn.textContent='Loading / Computing...';
+    await new Promise(r=>setTimeout(r,30));
+    window.OUT_AGE_READY=true;
+    renderOutstanding();
+    outLoadBtn.textContent='Data Loaded';
+  };
 
   const pendingBtn=$('#pendingDataBtn');
   if(pendingBtn) pendingBtn.onclick=unlockPendingData;
