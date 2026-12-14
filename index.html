@@ -577,10 +577,12 @@ body.mobile-view .modal-card{padding:18px}
               <div class="dd-panel" data-dd="billissue" id="ddBillIssuePanel"></div>
             </div>
             <input id="billIssueSearch" type="search" placeholder="Search no., name, category, status" title="Search billing exception details">
+            <button class="export" id="billIssueLoadBtn" type="button">Load / Compute Data</button>
             <button class="export" data-export="billIssueTable">Export XLS</button>
           </div>
         </div>
         <div class="hint margin" id="billConsumerHint"></div>
+        <div id="billIssueLoadBarWrap" style="display:none;margin:8px 0"><div style="height:10px;background:#e8eef6;border-radius:8px;overflow:hidden;border:1px solid #d7dee8"><div id="billIssueLoadBar" style="height:100%;width:0%;background:linear-gradient(90deg,#1b6fb0,#25b7a5);transition:width .15s"></div></div><div class="hint" id="billIssueLoadPct" style="margin-top:4px">0%</div></div>
         <div id="billIssueTable"></div>
       </div>
     </section>
@@ -656,6 +658,7 @@ body.mobile-view .modal-card{padding:18px}
           </div>
         </div>
         <div class="hint margin" id="outConsumerHint"></div>
+        <div id="outLoadBarWrap" style="display:none;margin:8px 0"><div style="height:10px;background:#e8eef6;border-radius:8px;overflow:hidden;border:1px solid #d7dee8"><div id="outLoadBar" style="height:100%;width:0%;background:linear-gradient(90deg,#1b6fb0,#25b7a5);transition:width .15s"></div></div><div class="hint" id="outLoadPct" style="margin-top:4px">0%</div></div>
         <div id="outConsumerAgeTable"></div>
       </div>
     </section>
@@ -1823,6 +1826,11 @@ function renderBilling(){
     const el=document.getElementById(id); if(el) el.textContent=ruleLabel;
   });
 
+  if(!window.BILL_ISSUE_READY){
+    $('#billConsumerHint').innerHTML='Press <b>Load / Compute Data</b> to process consumer-wise 0 / &lt;10 units &amp; defective billing details.';
+    TABLES.billIssueTable={cols:[],rows:[],viewRows:[],limit:ROW_PAGE};
+    renderTable('billIssueTable');
+  } else {
   const baseIssueRows=rows.flatMap(r=>(r.consumers||[]).map(c=>({
     esd:esdTitle(c.esd||r.esd),month:monthLabel(r.key),consumer:c.consumer,name:c.name,
     category:c.category,bill_date:c.bill_date,status:c.status||'UNKNOWN',meter:c.meter||'UNKNOWN',
@@ -1878,6 +1886,7 @@ function renderBilling(){
   ];
   const issueDisplay=issueRows.map(r=>({...r,issues:issuesOf(r)}));
   table('billIssueTable',issueCols,issueDisplay,'billIssueTable',issueDisplay);
+  }
 }
 
 function bucketsFrom(dist, asKey){
@@ -2113,6 +2122,11 @@ function renderOutstanding(){
   table('outConsumerAgeTable',ageCols,
     ageRows.map(r=>({...r,outstanding:money(r.outstanding),months:fmt(r.months)})),
     'outConsumerAgeTable',ageRows);
+  if(!window.OUT_AGE_READY){
+    const total=recs.reduce((s,x)=>{ const o=x.o||{}; return s + ((o.ageing_consumers_rows||o.ageing_consumers||[]).length); },0);
+    const hint=document.getElementById('outConsumerHint');
+    if(hint) hint.innerHTML='Consumer ageing detail not loaded yet ('+total.toLocaleString('en-IN')+' records). Press <b>Load / Compute Data</b>.';
+  }
 }
 
 const rendered={};
@@ -2438,14 +2452,34 @@ function bind(){
   $('#outAgeSort').addEventListener('change',e=>{S.outAgeSort=e.target.value;renderOutstanding();});
   $('#outAgeSearch').addEventListener('input',e=>{S.outAgeSearch=e.target.value;renderOutstanding();});
   $('#outAgeMinAmount').addEventListener('input',e=>{S.outAgeMinAmount=e.target.value;renderOutstanding();});
-  const outLoadBtn=document.getElementById('outLoadBtn');
-  if(outLoadBtn) outLoadBtn.onclick=async()=>{
-    outLoadBtn.disabled=true; outLoadBtn.textContent='Loading / Computing...';
+  const runLoadBtn=async(btnId,barWrapId,barId,pctId,flagName,renderFn)=>{
+    const btn=document.getElementById(btnId);
+    const wrap=document.getElementById(barWrapId);
+    const bar=document.getElementById(barId);
+    const pct=document.getElementById(pctId);
+    if(btn) btn.disabled=true;
+    if(btn) btn.textContent='Processing...';
+    if(wrap) wrap.style.display='block';
+    const setP=(p,msg)=>{ if(bar) bar.style.width=Math.max(0,Math.min(100,p))+'%'; if(pct) pct.textContent=(msg|| (Math.round(p)+'%')); };
+    setP(5,'Starting...');
     await new Promise(r=>setTimeout(r,30));
-    window.OUT_AGE_READY=true;
-    renderOutstanding();
-    outLoadBtn.textContent='Data Loaded';
+    setP(25,'Preparing data...');
+    await new Promise(r=>setTimeout(r,30));
+    setP(60,'Computing rows...');
+    await new Promise(r=>setTimeout(r,40));
+    window[flagName]=true;
+    setP(85,'Rendering...');
+    await new Promise(r=>setTimeout(r,30));
+    renderFn();
+    setP(100,'Done');
+    if(btn) btn.textContent='Data Loaded';
+    setTimeout(()=>{ if(wrap) wrap.style.display='none'; }, 800);
   };
+
+  const outLoadBtn=document.getElementById('outLoadBtn');
+  if(outLoadBtn) outLoadBtn.onclick=()=>runLoadBtn('outLoadBtn','outLoadBarWrap','outLoadBar','outLoadPct','OUT_AGE_READY',renderOutstanding);
+  const billIssueLoadBtn=document.getElementById('billIssueLoadBtn');
+  if(billIssueLoadBtn) billIssueLoadBtn.onclick=()=>runLoadBtn('billIssueLoadBtn','billIssueLoadBarWrap','billIssueLoadBar','billIssueLoadPct','BILL_ISSUE_READY',renderBilling);
 
   const pendingBtn=$('#pendingDataBtn');
   if(pendingBtn) pendingBtn.onclick=unlockPendingData;
