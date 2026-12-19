@@ -163,7 +163,7 @@ def structure_changed(data):
     return False
 
 
-@st.cache_data(show_spinner="Loading dashboard snapshot…", ttl=15 * 60)
+@st.cache_resource(show_spinner="Loading dashboard snapshot…", ttl=15 * 60)
 def get_data():
     """Load instantly from the bundled snapshot; self-heal when Drive changes."""
     try:
@@ -211,7 +211,24 @@ def get_data():
     return data
 
 
+_EMBED_CACHE = {"key": None, "html": None}
+
+
 def embedded_html(data) -> str:
+    """Build the dashboard HTML once per snapshot; reruns reuse the same string."""
+    aa = (data or {}).get("antitheft_arrear") or {}
+    key = "|".join([
+        str((data or {}).get("generated_at", "")),
+        str(len(aa.get("months") or [])),
+        str(len((data or {}).get("pending_service") or {})),
+    ])
+    if _EMBED_CACHE["key"] != key or _EMBED_CACHE["html"] is None:
+        _EMBED_CACHE["html"] = build_embedded_html(data)
+        _EMBED_CACHE["key"] = key
+    return _EMBED_CACHE["html"]
+
+
+def build_embedded_html(data) -> str:
     """Inject a compressed payload and a small fetch shim into the dashboard UI."""
     html = (HERE / "index.html").read_text(encoding="utf-8")
     # Embed logo for srcdoc (relative path won't resolve inside component iframe).
@@ -221,7 +238,7 @@ def embedded_html(data) -> str:
         html = html.replace('src="apdcl_logo.png"', 'src="data:image/png;base64,' + logo_b64 + '"', 1)
     # Note: export uses built-in SpreadsheetML XML (xlsDownload), not SheetJS.
     raw = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    payload = base64.b64encode(gzip.compress(raw, compresslevel=9, mtime=0)).decode("ascii")
+    payload = base64.b64encode(gzip.compress(raw, compresslevel=6, mtime=0)).decode("ascii")
 
     shim = """__PROGRESS_SHIM__<script>
 window.__PAYLOAD_GZ__ = "__PAYLOAD__";
@@ -384,7 +401,7 @@ if refresh_clicked:
                 # Read-only filesystem: keep the refreshed payload in this
                 # session so the dashboard still shows the new data.
                 st.session_state["_live_payload"] = fresh
-            st.cache_data.clear()
+            st.cache_resource.clear()
             refresh_marker.html(REFRESH_MARKER_DONE)
         # Continue in this run so the marker reaches the iframe before the
         # component is replaced with the refreshed payload.

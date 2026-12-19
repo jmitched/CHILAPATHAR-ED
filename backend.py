@@ -15,6 +15,7 @@ import gzip
 import io
 import json
 import os
+import pickle
 import re
 import shutil
 import sys
@@ -29,7 +30,7 @@ import xml.etree.ElementTree as ET
 import webbrowser
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 try:
     from flask import Flask, Response, jsonify, request, send_from_directory
@@ -41,7 +42,10 @@ warnings.filterwarnings("ignore", message="Workbook contains no default style")
 BASE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(BASE, "cache")
 FILES_DIR = os.path.join(CACHE, "files")
+PARSED_DIR = os.path.join(CACHE, "parsed")
+PARSER_VERSION = "1"
 os.makedirs(FILES_DIR, exist_ok=True)
+os.makedirs(PARSED_DIR, exist_ok=True)
 META_PATH = os.path.join(CACHE, "meta.json")
 DATA_PATH = os.path.join(CACHE, "dashboard_data.json")
 
@@ -493,8 +497,42 @@ def prefetch_tokens(entries, meta, force=False):
     def check(fid):
         TOKEN_CACHE[fid] = None if force else head_token(fid)
 
-    with ThreadPoolExecutor(max_workers=6) as pool:
+    with ThreadPoolExecutor(max_workers=12) as pool:
         list(pool.map(check, ids))
+
+
+def acquire_all(items, meta, force=False):
+    """Download or confirm every source file in parallel before parsing."""
+    def run(item):
+        file_id, name, kind = item
+        acquire(file_id, name, kind, meta, force)
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(run, items))
+
+
+def parsed_result(file_id, meta, kind, extra, parse):
+    """Return the parsed result for a source file, reusing the saved copy
+    while the Drive file (timestamp and size) and parser version are unchanged."""
+    info = meta.get(file_id, {})
+    sig = f"{PARSER_VERSION}|{info.get('fetched')}|{info.get('size')}|{extra}"
+    path = os.path.join(PARSED_DIR, f"{file_id}.{kind}.pkl")
+    try:
+        with open(path, "rb") as f:
+            cached = pickle.load(f)
+        if cached.get("sig") == sig:
+            return cached["result"]
+    except Exception:
+        pass
+    result = parse()
+    try:
+        tmp = path + ".part"
+        with open(tmp, "wb") as f:
+            pickle.dump({"sig": sig, "result": result}, f)
+        os.replace(tmp, path)
+    except Exception:
+        pass
+    return result
 
 
 def acquire(file_id, name, kind, meta, force=False):
@@ -532,13 +570,13 @@ def sheet_url(tab):
             f"?tqx=out:csv&sheet={urllib.parse.quote(tab)}")
 
 
-def sheet_rows_from_local(tab):
+def sheet_rows_from_local(tab, meta, force=False):
     """Read a BE/CE/AT&C tab from the local NLEC xlsx in the root folder."""
     resolve_root_sources()
     if not SHEET_FILE_ID:
         return None
     try:
-        local = acquire(SHEET_FILE_ID, "NLEC REV DATA.xlsx", "sheet-file", meta or {}, force)
+        local = acquire(SHEET_FILE_ID, "NLEC REV DATA.xlsx", "sheet-file", meta, force)
         from openpyxl import load_workbook
 
         tmp = os.path.join(tempfile.gettempdir(), f"tabs_{os.path.basename(local)}.xlsx")
@@ -608,6 +646,114 @@ def acquire_sheet(tab, key, meta, force=False):
     return local
 
 
+XLSX_NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+XLSX_REL = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
+XLSX_EPOCH = datetime(1899, 12, 30)
+XLSX_DATE_IDS = set(range(14, 23)) | set(range(27, 37)) | set(range(45, 48)) | set(range(50, 59))
+
+
+def _xlsx_date_styles(z):
+    """Style indexes whose number format shows a date, so serials become dates."""
+    if "xl/styles.xml" not in z.namelist():
+        return set()
+    styles = ET.fromstring(z.read("xl/styles.xml"))
+    custom = {int(nf.get("numFmtId")): nf.get("formatCode", "") for nf in styles.iter(XLSX_NS + "numFmt")}
+    xfs = styles.find(XLSX_NS + "cellXfs")
+    if xfs is None:
+        return set()
+    out = set()
+    for i, xf in enumerate(xfs):
+        fid = int(xf.get("numFmtId", 0) or 0)
+        code = re.sub(r'"[^"]*"|\[[^\]]*\]', "", custom.get(fid, "")).lower()
+        if fid in XLSX_DATE_IDS or (fid in custom and re.search(r"[dmy]", code)):
+            out.add(i)
+    return out
+
+
+def _xlsx_col(ref):
+    m = re.match(r"[A-Za-z]+", ref or "")
+    if not m:
+        return None
+    n = 0
+    for ch in m.group(0).upper():
+        n = n * 26 + ord(ch) - 64
+    return n - 1
+
+
+def _xlsx_value(c, shared, date_styles):
+    kind = c.get("t")
+    if kind == "inlineStr":
+        node = c.find(XLSX_NS + "is")
+        return "".join(t.text or "" for t in node.iter(XLSX_NS + "t")) if node is not None else ""
+    v = c.find(XLSX_NS + "v")
+    if v is None or v.text is None:
+        return ""
+    text = v.text
+    if kind == "s":
+        idx = int(text)
+        return shared[idx] if idx < len(shared) else ""
+    if kind in ("str", "e", "inlineStr"):
+        return text
+    if kind == "b":
+        return text == "1"
+    try:
+        number = float(text)
+    except ValueError:
+        return text
+    if int(c.get("s", 0) or 0) in date_styles:
+        return XLSX_EPOCH + timedelta(days=number)
+    return int(number) if number.is_integer() else number
+
+
+def xlsx_stream_rows(local, max_col, hard_limit=40000):
+    """Stream the first sheet's XML instead of building openpyxl cell objects."""
+    with zipfile.ZipFile(local) as z:
+        shared = []
+        if "xl/sharedStrings.xml" in z.namelist():
+            for _, el in ET.iterparse(z.open("xl/sharedStrings.xml")):
+                if el.tag == XLSX_NS + "si":
+                    shared.append("".join(t.text or "" for t in el.iter(XLSX_NS + "t")))
+                    el.clear()
+        sheet_ref = ET.fromstring(z.read("xl/workbook.xml")).find(XLSX_NS + "sheets")[0].get(XLSX_REL)
+        rels = ET.fromstring(z.read("xl/_rels/workbook.xml.rels"))
+        target = next(r.get("Target") for r in rels if r.get("Id") == sheet_ref).lstrip("/")
+        if not target.startswith("xl/"):
+            target = "xl/" + target
+        date_styles = _xlsx_date_styles(z)
+
+        def rows():
+            expect = 1
+            with z.open(target) as sheet:
+                for _, el in ET.iterparse(sheet):
+                    if el.tag != XLSX_NS + "row":
+                        continue
+                    r = int(el.get("r") or expect)
+                    while expect < r and expect <= hard_limit:
+                        yield [""] * max_col
+                        expect += 1
+                    if r > hard_limit:
+                        break
+                    vals = [""] * max_col
+                    for c in el.iter(XLSX_NS + "c"):
+                        col = _xlsx_col(c.get("r"))
+                        if col is not None and col < max_col:
+                            vals[col] = _xlsx_value(c, shared, date_styles)
+                    el.clear()
+                    expect = r + 1
+                    yield vals
+
+        out, blanks = [], 0
+        for i, vals in enumerate(rows()):
+            if i and not any(str(v).strip() for v in vals):
+                blanks += 1
+                if blanks >= 4:
+                    break
+            else:
+                blanks = 0
+            out.append(vals)
+        return out
+
+
 def workbook_rows(local, max_col, hard_limit=40000):
     """Read tabular source files used by billing/outstanding (xlsx/xls/csv)."""
     lower = str(local).lower()
@@ -656,6 +802,11 @@ def workbook_rows(local, max_col, hard_limit=40000):
                 blanks = 0
             out.append(vals)
         return out
+
+    try:
+        return xlsx_stream_rows(local, max_col, hard_limit)
+    except Exception as exc:
+        print(f"[{datetime.now():%H:%M:%S}] fast xlsx reader failed, using openpyxl: {exc}", file=sys.stderr)
 
     from openpyxl import load_workbook
 
@@ -1311,6 +1462,10 @@ def build_data(force=False):
     if SHEET_FILE_ID:
         all_entries.append((SHEET_FILE_ID, "NLEC REV DATA.xlsx", None))
     prefetch_tokens(all_entries, meta, force)
+    fetch_list = [(fid, name, kind) for kind in ("perf", "billing", "outstanding", "pending")
+                  for fid, name, _ in found.get(kind, [])]
+    fetch_list += [(f["id"], f["name"], "daily") for d in daily_entries for f in d["files"]]
+    acquire_all(fetch_list, meta, force)
 
     perf = {e: {} for e in ESDS}
     billing = {e: {} for e in ESDS}
@@ -1320,14 +1475,16 @@ def build_data(force=False):
 
     for file_id, name, _ in found["perf"]:
         p = acquire(file_id, name, "perf", meta, force)
-        for compound, rec in parse_perf(p, name).items():
+        for compound, rec in parsed_result(file_id, meta, "perf", name,
+                                           lambda: parse_perf(p, name)).items():
             esd, key = compound.split("|", 1)
             perf[esd][key] = rec
         sources.append({"kind": "Revenue / performance report", "name": name, "id": file_id})
 
     for file_id, name, esd in found["billing"]:
         p = acquire(file_id, name, "billing", meta, force)
-        parsed = parse_billing_report(p, name, esd)
+        parsed = parsed_result(file_id, meta, "billing", esd + "|" + name,
+                               lambda: parse_billing_report(p, name, esd))
         if parsed:
             existing = billing[esd].get(parsed["key"])
             if not existing or parsed["rows"] > existing["rows"]:
@@ -1336,7 +1493,8 @@ def build_data(force=False):
 
     for file_id, name, esd in found["outstanding"]:
         p = acquire(file_id, name, "outstanding", meta, force)
-        parsed = parse_outstanding(p, name, esd, today)
+        parsed = parsed_result(file_id, meta, "outstanding", f"{esd}|{today.isoformat()}",
+                               lambda: parse_outstanding(p, name, esd, today))
         if parsed:
             outstanding[esd] = parsed
             sources.append({"kind": f"Outstanding · {esd.title()}", "name": name, "id": file_id})
@@ -1344,7 +1502,8 @@ def build_data(force=False):
     pending_service = {}
     for file_id, name, esd in found.get("pending", []):
         p = acquire(file_id, name, "pending", meta, force)
-        parsed = parse_pending_service(p, name, esd)
+        parsed = parsed_result(file_id, meta, "pending", esd + "|" + name,
+                               lambda: parse_pending_service(p, name, esd))
         if parsed:
             pending_service[esd] = parsed
             sources.append({"kind": f"Pending service connection - {esd.title()}", "name": name, "id": file_id})
