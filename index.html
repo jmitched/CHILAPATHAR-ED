@@ -297,6 +297,8 @@ tbody tr:hover{background:#f1f7fc}
 .rev-table-head{margin-top:14px}
 @media(max-width:1100px){.rev-panes{grid-template-columns:1fr}}
 body.mobile-view .rev-panes{grid-template-columns:1fr;gap:10px}
+.out-tables{display:grid;gap:14px}
+.out-h3{font-size:11px;color:#5a6c80;margin:0 0 6px;letter-spacing:.4px;font-weight:700}
 </style>
 <script>
 (function () {
@@ -663,29 +665,56 @@ body.mobile-view .rev-panes{grid-template-columns:1fr;gap:10px}
     <!-- 4 OUTSTANDING -->
     <section class="panel" id="panel-outstanding">
       <div class="controls">
-        <div class="ctl"><label>ESD</label><select id="outEsd"></select></div>
         <div class="ctl"><label>Year</label><select id="outYear"></select></div>
         <div class="ctl"><label>Month</label><select id="outMonth"></select></div>
         <div class="note admin-only">Source: <b>billingPaymentStatus</b> folder. Ageing counted from <b>Last Payment Date</b> as on <b id="asOn"></b>.</div>
       </div>
-      <div class="section"><div class="section-head"><h2>Outstanding &amp; no-payment ageing</h2></div><div class="kpis" id="outKpis"></div></div>
-      <div class="grid2">
-        <div class="section"><div class="section-head"><h2>Category-wise outstanding</h2></div><div id="outCatChart"></div></div>
-        <div class="section"><div class="section-head"><h2>Feeder-wise outstanding</h2></div><div id="outFeedChart"></div></div>
-        <div class="section"><div class="section-head"><h2>Category-wise TDC outstanding</h2></div><div id="outCatTdcChart"></div></div>
-        <div class="section"><div class="section-head"><h2>Feeder-wise TDC outstanding</h2></div><div id="outFeedTdcChart"></div></div>
-        <div class="section"><div class="section-head"><h2>Category-wise defective meters</h2></div><div id="outDefChart"></div></div>
-        <div class="section"><div class="section-head"><h2>Feeder-wise indexed %</h2></div><div id="outIdxChart"></div></div>
+      <div class="rev-panes">
+        <section class="section rev-pane">
+          <div class="section-head"><h2>Chilapathar ESD</h2><span class="hint">Outstanding &amp; no-payment ageing</span></div>
+          <div class="kpis" id="outKpis-CHILAPATHAR"></div>
+          <div class="rev-charts">
+            <div><div class="section-head"><h2>Category-wise outstanding</h2></div><div id="outCatChart-CHILAPATHAR"></div></div>
+            <div><div class="section-head"><h2>Feeder-wise outstanding</h2></div><div id="outFeedChart-CHILAPATHAR"></div></div>
+            <div><div class="section-head"><h2>Category-wise TDC outstanding</h2></div><div id="outCatTdcChart-CHILAPATHAR"></div></div>
+            <div><div class="section-head"><h2>Feeder-wise TDC outstanding</h2></div><div id="outFeedTdcChart-CHILAPATHAR"></div></div>
+            <div><div class="section-head"><h2>Category-wise defective meters</h2></div><div id="outDefChart-CHILAPATHAR"></div></div>
+            <div><div class="section-head"><h2>Feeder-wise indexed %</h2></div><div id="outIdxChart-CHILAPATHAR"></div></div>
+          </div>
+          <div class="section-head rev-table-head"><h2>Detailed tables</h2></div>
+          <div class="out-tables">
+            <div><h3 class="out-h3">Category outstanding</h3><div id="outCatTable-CHILAPATHAR"></div></div>
+            <div><h3 class="out-h3">Feeder outstanding</h3><div id="outFeedTable-CHILAPATHAR"></div></div>
+            <div><h3 class="out-h3">Category TDC outstanding</h3><div id="outCatTdcTable-CHILAPATHAR"></div></div>
+            <div><h3 class="out-h3">Feeder TDC outstanding</h3><div id="outFeedTdcTable-CHILAPATHAR"></div></div>
+            <div><h3 class="out-h3">Category defective meters</h3><div id="outDefTable-CHILAPATHAR"></div></div>
+            <div><h3 class="out-h3">Feeder indexed / not indexed %</h3><div id="outIdxTable-CHILAPATHAR"></div></div>
+            <div><h3 class="out-h3">Feeder-wise no-payment ageing</h3><div id="outAgeTable-CHILAPATHAR"></div></div>
+          </div>
+        </section>
+        <section class="section rev-pane">
+          <div class="section-head"><h2>Jonai ESD</h2><span class="hint">Outstanding &amp; no-payment ageing</span></div>
+          <div class="kpis" id="outKpis-JONAI"></div>
+          <div class="rev-charts">
+            <div><div class="section-head"><h2>Category-wise outstanding</h2></div><div id="outCatChart-JONAI"></div></div>
+            <div><div class="section-head"><h2>Feeder-wise outstanding</h2></div><div id="outFeedChart-JONAI"></div></div>
+            <div><div class="section-head"><h2>Category-wise TDC outstanding</h2></div><div id="outCatTdcChart-JONAI"></div></div>
+            <div><div class="section-head"><h2>Feeder-wise TDC outstanding</h2></div><div id="outFeedTdcChart-JONAI"></div></div>
+            <div><div class="section-head"><h2>Category-wise defective meters</h2></div><div id="outDefChart-JONAI"></div></div>
+            <div><div class="section-head"><h2>Feeder-wise indexed %</h2></div><div id="outIdxChart-JONAI"></div></div>
+          </div>
+          <div class="section-head rev-table-head"><h2>Detailed tables</h2></div>
+          <div class="out-tables">
+            <div><h3 class="out-h3">Category outstanding</h3><div id="outCatTable-JONAI"></div></div>
+            <div><h3 class="out-h3">Feeder outstanding</h3><div id="outFeedTable-JONAI"></div></div>
+            <div><h3 class="out-h3">Category TDC outstanding</h3><div id="outCatTdcTable-JONAI"></div></div>
+            <div><h3 class="out-h3">Feeder TDC outstanding</h3><div id="outFeedTdcTable-JONAI"></div></div>
+            <div><h3 class="out-h3">Category defective meters</h3><div id="outDefTable-JONAI"></div></div>
+            <div><h3 class="out-h3">Feeder indexed / not indexed %</h3><div id="outIdxTable-JONAI"></div></div>
+            <div><h3 class="out-h3">Feeder-wise no-payment ageing</h3><div id="outAgeTable-JONAI"></div></div>
+          </div>
+        </section>
       </div>
-      <div class="section"><div class="section-head"><h2>Detailed tables</h2></div><div class="grid2">
-        <div><h3 style="font-size:12px;color:#465c77">Category outstanding</h3><div id="outCatTable"></div></div>
-        <div><h3 style="font-size:12px;color:#465c77">Feeder outstanding</h3><div id="outFeedTable"></div></div>
-        <div><h3 style="font-size:12px;color:#465c77">Category TDC outstanding</h3><div id="outCatTdcTable"></div></div>
-        <div><h3 style="font-size:12px;color:#465c77">Feeder TDC outstanding</h3><div id="outFeedTdcTable"></div></div>
-        <div><h3 style="font-size:12px;color:#465c77">Category defective meters</h3><div id="outDefTable"></div></div>
-        <div><h3 style="font-size:12px;color:#465c77">Feeder indexed / not indexed %</h3><div id="outIdxTable"></div></div>
-        <div><h3 style="font-size:12px;color:#465c77">Feeder-wise no-payment ageing</h3><div id="outAgeTable"></div></div>
-      </div></div>
 
       <div class="section">
         <div class="section-head">
@@ -698,10 +727,6 @@ body.mobile-view .rev-panes{grid-template-columns:1fr;gap:10px}
             <div class="dropdown">
               <button type="button" class="dd-btn" id="ddCatBtn" data-dd-toggle>Category · all</button>
               <div class="dd-panel" data-dd="category" id="ddCatPanel"></div>
-            </div>
-            <div class="dropdown">
-              <button type="button" class="dd-btn" id="ddEsdBtn" data-dd-toggle>ESD · all</button>
-              <div class="dd-panel" data-dd="esd" id="ddEsdPanel"></div>
             </div>
             <div class="dropdown">
               <button type="button" class="dd-btn" id="ddFeederBtn" data-dd-toggle>Feeder · all</button>
@@ -727,12 +752,16 @@ body.mobile-view .rev-panes{grid-template-columns:1fr;gap:10px}
             </select>
             <input id="outAgeSearch" type="search" placeholder="Search no., name, category, feeder" title="Search consumer details">
             <button class="export" id="outLoadBtn" type="button">Load / Compute Data</button>
-            <button class="export" data-export="outConsumerAgeTable">Export XLS</button>
+            <button class="export" data-export="outConsumerAgeTable-CHILAPATHAR">Export Chilapathar XLS</button>
+            <button class="export" data-export="outConsumerAgeTable-JONAI">Export Jonai XLS</button>
           </div>
         </div>
         <div class="hint margin" id="outConsumerHint"></div>
         <div id="outLoadBarWrap" style="display:none;margin:8px 0"><div style="height:10px;background:#e8eef6;border-radius:8px;overflow:hidden;border:1px solid #d7dee8"><div id="outLoadBar" style="height:100%;width:0%;background:linear-gradient(90deg,#1b6fb0,#25b7a5);transition:width .15s"></div></div><div class="hint" id="outLoadPct" style="margin-top:4px">0%</div></div>
-        <div id="outConsumerAgeTable"></div>
+        <div class="rev-panes">
+          <div><h3 class="out-h3">Chilapathar ESD</h3><div id="outConsumerAgeTable-CHILAPATHAR"></div></div>
+          <div><h3 class="out-h3">Jonai ESD</h3><div id="outConsumerAgeTable-JONAI"></div></div>
+        </div>
       </div>
     </section>
 
@@ -2045,8 +2074,7 @@ function fillCheckDropdown(panelId,values,selected,labelFn){
     values.map(v=>`<label><input type="checkbox" value="${esc(v)}"${selected.includes(v)?' checked':''}>${esc(labelFn(v))}</label>`).join('');
 }
 function renderOutstanding(){
-  fillSelect('outEsd',[{v:'BOTH',t:'Chilapathar + Jonai'}].concat(DATA.esds.map(e=>({v:e,t:esdTitle(e)}))),S.outEsd);
-  const esds=orderedEsds(selectedEsdList(S.outEsd));
+  const esds=orderedEsds(DATA.esds);
   const recs=esds.map(e=>({e,o:DATA.outstanding[e]})).filter(x=>x.o);
   const payKeys=recs.flatMap(x=>Object.keys(x.o.payment_months||{}));
   const currentKey=DATA.as_on_date.slice(0,7);
@@ -2065,55 +2093,42 @@ function renderOutstanding(){
     const dist=feed?((o.feeder_payment_months||{})[feed]||{}):(o.payment_months||{});
     return bucketsFrom(dist,asKey);
   };
-  const multi=recs.length>1;
-  const outKpis=({e,o})=>{
-    const b=bucketsOf(o);
-    const totalOut=o.category_outstanding.reduce((s,r)=>s+num(r.amount),0);
-    const c=(label,value,sub,color)=>({label:cardLabel(multi,e,label),value,sub,color:color||'',group:multi?e:undefined});
-    return [
-      c('Total outstanding',money(totalOut),fmt(o.rows)+' consumers'),
-      c('No payment ≥ 3 months',fmt(num((b.m3||{}).count)),money(num((b.m3||{}).amount)),'amber'),
-      c('No payment ≥ 6 months',fmt(num((b.m6||{}).count)),money(num((b.m6||{}).amount)),'red'),
-      c('No payment > 12 months',fmt(num((b.m12||{}).count)),money(num((b.m12||{}).amount)),'purple')
-    ];
-  };
-  kpiCards('outKpis',recs.flatMap(outKpis));
-  const agg=(field,valueField)=>{
-    const m={}; recs.forEach(({e,o})=>o[field].forEach(r=>{const k=(recs.length>1?e+' · ':'')+r.name;
-      m[k]=(m[k]||0)+num(r[valueField]);}));
-    return Object.entries(m).map(([name,value])=>({name,value})).sort((a,b)=>b.value-a.value);
-  };
-  bars('outCatChart',agg('category_outstanding','amount'),{color:'linear-gradient(90deg,#1b8fd0,#0f9b8e)'});
-  bars('outFeedChart',agg('feeder_outstanding','amount'),{color:'linear-gradient(90deg,#1b8fd0,#0f9b8e)'});
-  bars('outCatTdcChart',agg('category_tdc_outstanding','amount'),{color:'linear-gradient(90deg,#7c5cff,#2aa8c8)'});
-  bars('outFeedTdcChart',agg('feeder_tdc_outstanding','amount'),{color:'linear-gradient(90deg,#7c5cff,#2aa8c8)'});
-  bars('outDefChart',agg('category_defective','count'),{color:'linear-gradient(90deg,#e5484d,#f5a524)'});
-  bars('outIdxChart',recs.flatMap(({e,o})=>o.feeder_indexed.map(r=>({name:(recs.length>1?e+' · ':'')+r.name,value:r.indexed_pct,display:pct(r.indexed_pct)})))
-    .sort((a,b)=>a.value-b.value),{dec:1,min:100,color:'linear-gradient(90deg,#1ea66b,#0f9b8e)'});
-
-  const prefixed=(field,cols)=>recs.flatMap(({e,o})=>o[field].map(r=>{
-    const out={esd:e,name:r.name}; cols.forEach(c=>out[c.key]=c.get?c.get(r):r[c.key]); return out;}));
   const nameCol={key:'name',label:'Name',l:true};
-  table('outCatTable',[{key:'esd',label:'ESD',l:true},nameCol,{key:'amount',label:'Outstanding'},{key:'count',label:'Consumers'}],
-    prefixed('category_outstanding',[{key:'amount',get:r=>money(r.amount)},{key:'count'}]),'outCatTable');
-  table('outFeedTable',[{key:'esd',label:'ESD',l:true},nameCol,{key:'amount',get:r=>money(r.amount)},{key:'count'}],
-    prefixed('feeder_outstanding',[{key:'amount',get:r=>money(r.amount)},{key:'count'}]),'outFeedTable');
-  table('outCatTdcTable',[{key:'esd',label:'ESD',l:true},nameCol,{key:'amount'}],
-    prefixed('category_tdc_outstanding',[{key:'amount',get:r=>money(r.amount)}]),'outCatTdcTable');
-  table('outFeedTdcTable',[{key:'esd',label:'ESD',l:true},nameCol,{key:'amount'}],
-    prefixed('feeder_tdc_outstanding',[{key:'amount',get:r=>money(r.amount)}]),'outFeedTdcTable');
-  table('outDefTable',[{key:'esd',label:'ESD',l:true},nameCol,{key:'count',label:'Defective meters'}],
-    prefixed('category_defective',[{key:'count'}]),'outDefTable');
-  table('outIdxTable',[{key:'esd',label:'ESD',l:true},nameCol,{key:'total',label:'Consumers'},
-    {key:'indexed',label:'Indexed'},{key:'not_indexed',label:'Not indexed'},
-    {key:'indexed_pct',label:'Indexed %'},{key:'not_indexed_pct',label:'Not indexed %'}],
-    prefixed('feeder_indexed',[{key:'indexed_pct',get:r=>pct(r.indexed_pct)},{key:'not_indexed_pct',get:r=>pct(r.not_indexed_pct)}]),'outIdxTable');
-  table('outAgeTable',[{key:'esd',label:'ESD',l:true},nameCol,{key:'m3',label:'≥3 months'},
-    {key:'m6',label:'≥6 months'},{key:'m12',label:'>12 months'}],
-    recs.flatMap(({e,o})=>(o.feeder_buckets||[]).map(r=>{
-      const b=bucketsOf(o,r.name);
-      return {esd:e,name:r.name,m3:(b.m3||{}).count||0,m6:(b.m6||{}).count||0,m12:(b.m12||{}).count||0};
-    })),'outAgeTable');
+  esds.forEach(e=>{
+    const o=DATA.outstanding[e];
+    const b=o?bucketsOf(o):{};
+    const totalOut=o?o.category_outstanding.reduce((s,r)=>s+num(r.amount),0):0;
+    kpiCards('outKpis-'+e, o?[
+      {label:'Total outstanding',value:money(totalOut),sub:fmt(o.rows)+' consumers'},
+      {label:'No payment ≥ 3 months',value:fmt(num((b.m3||{}).count)),sub:money(num((b.m3||{}).amount)),color:'amber'},
+      {label:'No payment ≥ 6 months',value:fmt(num((b.m6||{}).count)),sub:money(num((b.m6||{}).amount)),color:'red'},
+      {label:'No payment > 12 months',value:fmt(num((b.m12||{}).count)),sub:money(num((b.m12||{}).amount)),color:'purple'}
+    ]:[{label:'Outstanding',value:'—',sub:'no data'}]);
+    if(!o) return;
+    bars('outCatChart-'+e,o.category_outstanding.map(r=>({name:r.name,value:num(r.amount)})).sort((a,b)=>b.value-a.value),{color:'linear-gradient(90deg,#1b8fd0,#0f9b8e)'});
+    bars('outFeedChart-'+e,o.feeder_outstanding.map(r=>({name:r.name,value:num(r.amount)})).sort((a,b)=>b.value-a.value),{color:'linear-gradient(90deg,#1b8fd0,#0f9b8e)'});
+    bars('outCatTdcChart-'+e,o.category_tdc_outstanding.map(r=>({name:r.name,value:num(r.amount)})).sort((a,b)=>b.value-a.value),{color:'linear-gradient(90deg,#7c5cff,#2aa8c8)'});
+    bars('outFeedTdcChart-'+e,o.feeder_tdc_outstanding.map(r=>({name:r.name,value:num(r.amount)})).sort((a,b)=>b.value-a.value),{color:'linear-gradient(90deg,#7c5cff,#2aa8c8)'});
+    bars('outDefChart-'+e,o.category_defective.map(r=>({name:r.name,value:num(r.count)})).sort((a,b)=>b.value-a.value),{color:'linear-gradient(90deg,#e5484d,#f5a524)'});
+    bars('outIdxChart-'+e,o.feeder_indexed.map(r=>({name:r.name,value:r.indexed_pct,display:pct(r.indexed_pct)})).sort((a,b)=>a.value-b.value),{dec:1,min:100,color:'linear-gradient(90deg,#1ea66b,#0f9b8e)'});
+    table('outCatTable-'+e,[nameCol,{key:'amount',label:'Outstanding'},{key:'count',label:'Consumers'}],
+      o.category_outstanding.map(r=>({name:r.name,amount:money(r.amount),count:r.count})),'outCatTable-'+e);
+    table('outFeedTable-'+e,[nameCol,{key:'amount',label:'Outstanding'},{key:'count',label:'Consumers'}],
+      o.feeder_outstanding.map(r=>({name:r.name,amount:money(r.amount),count:r.count})),'outFeedTable-'+e);
+    table('outCatTdcTable-'+e,[nameCol,{key:'amount',label:'Outstanding'}],
+      o.category_tdc_outstanding.map(r=>({name:r.name,amount:money(r.amount)})),'outCatTdcTable-'+e);
+    table('outFeedTdcTable-'+e,[nameCol,{key:'amount',label:'Outstanding'}],
+      o.feeder_tdc_outstanding.map(r=>({name:r.name,amount:money(r.amount)})),'outFeedTdcTable-'+e);
+    table('outDefTable-'+e,[nameCol,{key:'count',label:'Defective meters'}],
+      o.category_defective.map(r=>({name:r.name,count:r.count})),'outDefTable-'+e);
+    table('outIdxTable-'+e,[nameCol,{key:'total',label:'Consumers'},{key:'indexed',label:'Indexed'},
+      {key:'not_indexed',label:'Not indexed'},{key:'indexed_pct',label:'Indexed %'},{key:'not_indexed_pct',label:'Not indexed %'}],
+      o.feeder_indexed.map(r=>({name:r.name,total:r.total,indexed:r.indexed,not_indexed:r.not_indexed,
+        indexed_pct:pct(r.indexed_pct),not_indexed_pct:pct(r.not_indexed_pct)})),'outIdxTable-'+e);
+    table('outAgeTable-'+e,[nameCol,{key:'m3',label:'≥3 months'},{key:'m6',label:'≥6 months'},{key:'m12',label:'>12 months'}],
+      (o.feeder_buckets||[]).map(r=>{const bb=bucketsOf(o,r.name);return {name:r.name,
+        m3:(bb.m3||{}).count||0,m6:(bb.m6||{}).count||0,m12:(bb.m12||{}).count||0};}),'outAgeTable-'+e);
+  });
 
   const ageConsumers = (o)=>{
     if(o.ageing_consumers_rows && o.ageing_consumers_cols){
@@ -2131,12 +2146,9 @@ function renderOutstanding(){
   const uniq = field => [...new Set(baseAgeRows.map(r=>r[field]))].sort((a,b)=>String(a).localeCompare(String(b)));
   const allCats=uniq('category'), allFeeders=uniq('feeder');
   const allConnections=uniq('status'), allMeters=uniq('meter');
-  const allEsds=[...new Set(recs.map(x=>esdTitle(x.e)))].sort((a,b)=>
-    ESD_ORDER.indexOf(a+' ESD')-ESD_ORDER.indexOf(b+' ESD')||String(a).localeCompare(String(b)));
   const ageOptions=AGE_OPTIONS.map(o=>o.v);
   const ageSel=selectedValues('outAgeMonths',ageOptions);
   const catSel=selectedValues('outAgeCats',allCats);
-  const esdSel=selectedValues('outAgeEsds',allEsds);
   const activeFeeders=allFeeders.filter(f=>!isDefaultOffFeeder(f));
   if(S.outFeeders===null) S.outFeeders=activeFeeders.slice();
   const feedSel=selectedValues('outFeeders',allFeeders);
@@ -2144,13 +2156,11 @@ function renderOutstanding(){
   const meterSel=selectedValues('outMeters',allMeters);
   fillCheckDropdown('ddAgePanel',ageOptions,ageSel,ageText);
   fillCheckDropdown('ddCatPanel',allCats,catSel,v=>v);
-  fillCheckDropdown('ddEsdPanel',allEsds,esdSel,v=>v);
   fillCheckDropdown('ddFeederPanel',allFeeders,feedSel,v=>v);
   fillCheckDropdown('ddConnPanel',allConnections,connSel,v=>v);
   fillCheckDropdown('ddMeterPanel',allMeters,meterSel,v=>v);
   ddButtonLabel('ddAgeBtn','Payment age',ageSel,ageOptions,ageText);
   ddButtonLabel('ddCatBtn','Category',catSel,allCats,v=>v);
-  ddButtonLabel('ddEsdBtn','ESD',esdSel,allEsds,v=>v);
   ddButtonLabel('ddFeederBtn','Feeder',feedSel,allFeeders,v=>v);
   if(feedSel.length===activeFeeders.length && !feedSel.some(isDefaultOffFeeder))
     $('#ddFeederBtn').textContent='Feeder · active';
@@ -2166,7 +2176,7 @@ function renderOutstanding(){
   const amountFilter=minAmount!=null && !Number.isNaN(minAmount) ? minAmount : null;
   const ageRows=baseAgeRows.filter(r=>{
     if(!ageSel.some(v=>ageOptionMatch(r.months,v))) return false;
-    if(!catSel.includes(r.category) || !esdSel.includes(r.esd)) return false;
+    if(!catSel.includes(r.category)) return false;
     if(!feedSel.includes(r.feeder) || !connSel.includes(r.status) || !meterSel.includes(r.meter)) return false;
     if(amountFilter!=null && r.outstanding<amountFilter) return false;
     return !q || [r.consumer,r.name,r.phone,r.category,r.feeder,r.bucket,r.status,r.meter].some(v=>String(v||'').toLowerCase().includes(q));
@@ -2182,7 +2192,7 @@ function renderOutstanding(){
   $('#outConsumerHint').textContent = ageRows.length+' consumer(s) · '+money(ageRows.reduce((s,r)=>s+r.outstanding,0))+
     ' outstanding · as on '+asOn+(amountFilter!=null?' · outstanding ≥ '+money(amountFilter):'');
   const ageCols=[
-    {key:'esd',label:'ESD',l:true},{key:'consumer',label:'Consumer No',l:true},
+    {key:'consumer',label:'Consumer No',l:true},
     {key:'name',label:'Consumer Name',l:true},{key:'phone',label:'Phone No',l:true},
     {key:'category',label:'Category',l:true},
     {key:'feeder',label:'Feeder',l:true},{key:'paid',label:'Last payment',l:true},
@@ -2190,16 +2200,21 @@ function renderOutstanding(){
     {key:'status',label:'Connection',l:true},{key:'meter',label:'Meter',l:true},
     {key:'outstanding',label:'Outstanding'}
   ];
+  esds.forEach(e=>{
+    const key='outConsumerAgeTable-'+e;
+    const rows=ageRows.filter(r=>r.esd===esdTitle(e));
+    if(!window.OUT_AGE_READY){
+      TABLES[key]={cols:ageCols,rows:[],viewRows:[],limit:20};
+      renderTable(key);
+    } else {
+      table(key,ageCols,
+        rows.map(r=>({...r,outstanding:money(r.outstanding),months:fmt(r.months)})),key,rows);
+    }
+  });
   if(!window.OUT_AGE_READY){
-    TABLES.outConsumerAgeTable={cols:ageCols,rows:[],viewRows:[],limit:20};
-    renderTable('outConsumerAgeTable');
     const total=baseAgeRows.length;
     const hint=document.getElementById('outConsumerHint');
     if(hint) hint.innerHTML='Consumer ageing detail ready ('+total.toLocaleString('en-IN')+' records). Press <b>Load / Compute Data</b> to show the table.';
-  } else {
-    table('outConsumerAgeTable',ageCols,
-      ageRows.map(r=>({...r,outstanding:money(r.outstanding),months:fmt(r.months)})),
-      'outConsumerAgeTable',ageRows);
   }
 }
 
@@ -2512,7 +2527,7 @@ function bind(){
   $$('#tabBar button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
   [['revYear','revYear'],['revMonth','revMonth'],
    ['billEsd','billEsd'],['billYear','billYear'],['billMonth','billMonth'],
-   ['outEsd','outEsd'],['outYear','outYear'],['outMonth','outMonth']].forEach(([id,key])=>{
+   ['outYear','outYear'],['outMonth','outMonth']].forEach(([id,key])=>{
     $('#'+id).addEventListener('change',e=>{
       S[key]=e.target.value;
       if(key.endsWith('Year')){ const prefix=key.slice(0,-4); S[prefix+'Month']=''; }
