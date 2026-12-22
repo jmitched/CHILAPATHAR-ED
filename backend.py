@@ -61,6 +61,8 @@ F_ANTITHEFT = "1hX_hBzwQC_FQ73gEgO9nKC19qYpM7xyS"  # Antitheft & Arrear Drives m
 # Revenue sheet: prefer the xlsx in the new root folder; fall back to the
 # published Google Sheet if the file is unavailable.
 SHEET_FILE_ID = "1F8wPtoMcc_G3LahfKkPqmbtv47Gq3VVD"      # NLEC REV DATA.xlsx
+F_REV_BILLING = "119-FpuR9YdR_m2fUP0aeb_DKIfmMOtQ0"       # Billing efficiency CSVs (consumers, billing %)
+F_REV_COLLECTION = "1sn93Mz5EuPKuOI1OVSb8IbsrBoiWf8ki"    # Collection efficiency CSVs (demand, collection, CE)
 SHEET_ID = "1uYz9cpL0FH53cf13259DsRxfMMtrEZQY"          # legacy NLEC REV DATA sheet fallback
 SHEET_TABS = [
     ("BE", "be", "be"),
@@ -335,6 +337,58 @@ DAILY_NLEC_ORDER = [
     "North Lakhimpur ESD", "Bihpuria ESD", "Nowboibha ESD", "Dhemaji ESD",
     "Ghilamara ESD", "Dhakhuakhana ESD", "Chilapathar ESD", "Jonai ESD",
 ]
+
+
+def rev_metric_sources():
+    """Monthly billing / collection efficiency CSVs used by the Revenue tab."""
+    out = []
+    for folder, kind in ((F_REV_BILLING, "rev-billing"), (F_REV_COLLECTION, "rev-collection")):
+        try:
+            for entry in list_folder(folder):
+                if entry["name"].lower().endswith(".csv"):
+                    out.append((entry["id"], entry["name"], kind))
+        except Exception as exc:
+            print(f"[{datetime.now():%H:%M:%S}] revenue source folder unavailable {folder}: {exc}",
+                  file=sys.stderr)
+    return out
+
+
+def parse_rev_metric(local, name, kind):
+    """Return [(esd, YYYY-MM, record)] for one billing / collection CSV."""
+    my = month_year(name)
+    if not my:
+        return []
+    key = key_of(*my)
+    with open(local, "rb") as f:
+        rows = list(csv.reader(io.StringIO(f.read().decode("utf-8-sig", "replace"))))
+    if not rows:
+        return []
+    col = {clean(h).lower(): i for i, h in enumerate(rows[0])}
+
+    def get(row, field):
+        i = col.get(field.lower())
+        return row[i] if i is not None and i < len(row) else ""
+
+    out = []
+    for row in rows[1:]:
+        esd = esd_from_text(get(row, "Sub Division") or get(row, "Sub Division Name"))
+        if not esd:
+            continue
+        if kind == "rev-billing":
+            rec = {
+                "total_consumers": num(get(row, "Total Consumers")),
+                "billable_consumers": num(get(row, "Billable Consumer")),
+                "consumer_billed": num(get(row, "Billed Consumer")),
+                "billing_pct": num(get(row, "Billing %")),
+            }
+        else:
+            rec = {
+                "current_demand": num(get(row, "Current Demand")),
+                "total_collection": num(get(row, "Total Collection")),
+                "ce": optional_num(get(row, "Efficiency %")),
+            }
+        out.append((esd, key, rec))
+    return out
 
 
 def daily_sources():
@@ -1458,15 +1512,25 @@ def build_data(force=False):
     meta = load_meta()
     found = discover()
     daily_entries = daily_sources()
+    rev_entries = rev_metric_sources()
     all_entries = [x for group in found.values() for x in group] + \
-        [(f["id"], f["name"], None) for d in daily_entries for f in d["files"]]
+        [(f["id"], f["name"], None) for d in daily_entries for f in d["files"]] + \
+        [(fid, name, None) for fid, name, _ in rev_entries]
     if SHEET_FILE_ID:
         all_entries.append((SHEET_FILE_ID, "NLEC REV DATA.xlsx", None))
     prefetch_tokens(all_entries, meta, force)
     fetch_list = [(fid, name, kind) for kind in ("perf", "billing", "outstanding", "pending")
                   for fid, name, _ in found.get(kind, [])]
     fetch_list += [(f["id"], f["name"], "daily") for d in daily_entries for f in d["files"]]
+    fetch_list += rev_entries
     acquire_all(fetch_list, meta, force)
+
+    rev_metrics = {e: {} for e in ESDS}
+    for file_id, name, kind in rev_entries:
+        local = acquire(file_id, name, kind, meta, force)
+        for esd, key, rec in parsed_result(file_id, meta, kind, name,
+                                           lambda: parse_rev_metric(local, name, kind)):
+            rev_metrics[esd].setdefault(key, {}).update(rec)
 
     perf = {e: {} for e in ESDS}
     billing = {e: {} for e in ESDS}
@@ -1550,6 +1614,7 @@ def build_data(force=False):
         "sources": sources,
         "month_names": MONTH_NAMES,
         "pending_service": pending_service,
+        "rev_metrics": rev_metrics,
         "antitheft_arrear": (parse_antitheft_arrear() if True else {"months":[]}),
     }
     with open(DATA_PATH, "w", encoding="utf-8") as f:

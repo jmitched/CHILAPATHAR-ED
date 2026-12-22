@@ -1719,7 +1719,10 @@ function renderRevenue(){
   ];
   orderedEsds(DATA.esds).forEach(e=>{
     const effFor=k=>(DATA.eff[DATA.esd_sheet_names[e]]||{})[k]||{};
-    const rows=revRows(e,S.revYear,quarterActive?'':S.revMonth,matchRev);
+    // Billing / Collection efficiency CSVs override the performance report figures.
+    const rm=(DATA.rev_metrics||{})[e]||{};
+    const rows=revRows(e,S.revYear,quarterActive?'':S.revMonth,matchRev)
+      .map(r=>Object.assign({}, r, rm[r.key]||{}));
     const latest=rows.length?rows[rows.length-1]:null;
     const cur=latest?effFor(latest.key):{};
     // CE comes from the APDCL PERFORMANCE REPORT; fall back to the sheet if absent.
@@ -1729,7 +1732,7 @@ function renderRevenue(){
       {label:'Consumer billed',value:fmt(latest.consumer_billed),sub:'billable '+fmt(latest.billable_consumers),color:'blue',group:e},
       {label:'Billing %',value:pct(latest.billing_pct),sub:'calculated · billed ÷ billable',color:'green',group:e},
       {label:'Current Demand',value:fmt(latest.current_demand),sub:'collection '+fmt(latest.total_collection),color:'amber',group:e},
-      {label:'CE',value:pct(ceFor(latest)),sub:monthLabel(latest.key)+' · perf report',color:'ce-highlight',group:e},
+      {label:'CE',value:pct(ceFor(latest)),sub:monthLabel(latest.key),color:'ce-highlight',group:e},
       {label:'BE',value:pct(cur.be),sub:monthLabel(latest.key),group:e},
       {label:'AT&C Loss',value:pct(cur.atn),sub:monthLabel(latest.key),color:'red',group:e}
     ] : [{label:'Snapshot',value:'—',sub:'no data for the selected period',group:e}]);
