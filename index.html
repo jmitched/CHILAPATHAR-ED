@@ -6,10 +6,10 @@
 <title>CHILAPATHAR ED</title>
 <style>
 :root{
-  --navy:#0b1f3a;--navy2:#123258;--blue:#1b4f8a;--teal:#0f9b8e;--cyan:#2aa8c8;
-  --amber:#f5a524;--red:#e5484d;--purple:#7c5cff;--green:#1ea66b;
-  --bg:#f3f6fa;--card:#fff;--text:#16243a;--muted:#6b7c93;--border:#e3e9f1;
-  --shadow:0 1px 3px rgba(13,35,64,.07),0 8px 24px rgba(13,35,64,.05);
+  --navy:#0a1a2f;--navy2:#102a47;--blue:#1f5f99;--teal:#0e9f8f;--cyan:#2aa8c8;
+  --amber:#e8971a;--red:#d93a41;--purple:#6a5acd;--green:#16915f;
+  --bg:#eef2f7;--card:#fff;--text:#14202e;--muted:#67788c;--border:#e2e8f0;
+  --shadow:0 1px 2px rgba(15,32,56,.05),0 10px 30px rgba(15,32,56,.06);
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
@@ -239,6 +239,64 @@ body.mobile-view .dd-panel{position:absolute;left:0;right:0;min-width:0;max-widt
 body.mobile-view .dd-panel label{font-size:13px;padding:7px 6px}
 body.mobile-view .footer{padding:10px 12px;font-size:10px}
 body.mobile-view .modal-card{padding:18px}
+
+/* ---- Corporate theme ---- */
+html,body{background:linear-gradient(180deg,#e9eff6 0,#f4f7fb 280px,#f4f7fb 100%);
+  font-family:Inter,"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+.topbar{background:linear-gradient(110deg,#0a1a2f,#0e2745 58%,#123a5c);
+  padding:14px 26px;box-shadow:inset 0 -1px 0 rgba(255,255,255,.06),0 10px 30px rgba(8,24,44,.18)}
+.brand h1{font-size:18px;letter-spacing:.2px}
+.brand p{color:#a9bfda;font-size:11.5px;letter-spacing:.3px}
+.tabs{background:rgba(255,255,255,.92);backdrop-filter:blur(10px);gap:4px;padding-top:8px;padding-bottom:8px}
+.tabs button{border-bottom:0;border-radius:9px;padding:9px 14px;font-size:12.5px;letter-spacing:.1px;
+  transition:background .15s ease,color .15s ease}
+.tabs button:hover{background:#f2f6fa;color:var(--navy)}
+.tabs button .num{background:#eef2f7;color:var(--muted);border-radius:6px}
+.tabs button.active{background:#e9f6f4;color:var(--navy);box-shadow:inset 0 0 0 1px rgba(14,159,143,.28)}
+.tabs button.active .num{background:var(--teal);color:#fff}
+.controls,.section{border-radius:14px;border-color:var(--border);box-shadow:var(--shadow)}
+.controls{padding:14px 16px}
+.ctl label{font-size:9.5px;letter-spacing:1.2px;color:#7b8ca0}
+.ctl select,.section-head .filters select,.section-head .filters input{
+  border-radius:9px;background:#f7fafc;border-color:#dbe3ec}
+.section-head h2{font-size:12.5px;font-weight:750;letter-spacing:.5px;color:#24405e}
+.section-head .hint{font-size:10.5px;color:var(--muted)}
+.kpi{border-radius:12px;border-left-width:3px;padding:13px 15px;background:#fff;
+  box-shadow:0 1px 2px rgba(15,32,56,.04);transition:transform .15s ease,box-shadow .15s ease}
+.kpi:hover{transform:translateY(-1px);box-shadow:0 8px 20px rgba(15,32,56,.08)}
+.kpi .k-label{font-size:9.5px;letter-spacing:.9px;color:#7b8ca0}
+.kpi .k-value{font-size:23px;letter-spacing:-.4px;color:#122943}
+.kpi .k-sub{font-size:10.5px}
+.table-wrap{border:1px solid var(--border);border-radius:10px;background:#fff}
+table{border-collapse:separate;border-spacing:0}
+th{background:#1b3350;border:0;border-bottom:1px solid #142840;padding:9px 10px;
+  font-size:9.5px;letter-spacing:.7px;color:#dbe6f2}
+td{border:0;border-bottom:1px solid #edf1f6;padding:9px 10px;color:#26374a}
+tbody tr:nth-child(even){background:#fafcfe}
+tbody tr:hover{background:#f1f7fc}
+#refreshBtn{border-radius:10px;background:linear-gradient(135deg,#12a594,#0b7f8f);
+  box-shadow:0 4px 14px rgba(11,127,143,.28)}
+#adminBtn,#viewToggleBtn{border-radius:10px;border-color:rgba(255,255,255,.28);
+  background:rgba(255,255,255,.1)}
+#adminBtn:hover,#viewToggleBtn:hover{background:rgba(255,255,255,.18)}
+.export,.show-more{border-radius:8px;border-color:#cfdae6;background:#fff;color:var(--blue)}
+.export:hover,.show-more:hover{background:#eef7fa}
+.reset-btn{border-radius:8px}
+.dd-panel{border-radius:11px;box-shadow:0 14px 34px rgba(13,35,64,.16)}
+.modal-card{border-radius:18px}
+.footer{border-top:1px solid var(--border);margin-top:8px}
+
+/* Revenue tab: dedicated side-by-side ESD panes */
+.rev-panes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.rev-pane{min-width:0;display:flex;flex-direction:column}
+.rev-pane>.section-head h2{font-size:14px;letter-spacing:.2px;color:#122943;text-transform:none}
+.rev-charts{display:grid;gap:14px;margin:14px 0 4px}
+.rev-charts .section-head{margin-bottom:6px}
+.rev-charts .section-head h2{font-size:11px;color:#5a6c80;letter-spacing:.6px}
+.rev-table-head{margin-top:14px}
+@media(max-width:1100px){.rev-panes{grid-template-columns:1fr}}
+body.mobile-view .rev-panes{grid-template-columns:1fr;gap:10px}
 </style>
 <script>
 (function () {
@@ -437,7 +495,7 @@ body.mobile-view .modal-card{padding:18px}
           <button type="button" class="dd-btn" id="ddDailyDateBtn" data-dd-toggle>ED Date · latest</button>
           <div class="dd-panel" data-dd="dailydate" id="ddDailyDatePanel"></div>
         </div>
-        <button type="button" class="reset-btn" id="dailyCurrentBtn">↩ Current Date</button>
+        <button type="button" class="reset-btn" id="dailyCurrentBtn" title="Jump to the latest date available in Google Drive">↩ Latest Date</button>
         <div class="note">ED showing: <b id="dailyDate"></b></div>
         <div class="note admin-only">Source: daily sub-division performance CSV. The latest date is selected by default for ED and NLEC.</div>
       </div>
@@ -471,7 +529,6 @@ body.mobile-view .modal-card{padding:18px}
     <!-- 2 REVENUE -->
     <section class="panel" id="panel-revenue">
       <div class="controls">
-        <div class="ctl"><label>ESD</label><select id="revEsd"></select></div>
         <div class="ctl"><label>Year</label><select id="revYear"></select></div>
         <div class="dropdown">
           <button type="button" class="dd-btn" id="ddRevQuarterBtn" data-dd-toggle>Quarter · none</button>
@@ -481,12 +538,28 @@ body.mobile-view .modal-card{padding:18px}
         <div class="note">Selecting quarters shows all months in those quarters and overrides Month.</div>
         <div class="note admin-only">Source: <b>APDCL PERFORMANCE REPORT</b> folder + BE / CE / AT&amp;C sheet.</div>
       </div>
-      <div class="section"><div class="section-head"><h2>Revenue snapshot</h2><span class="hint" id="revHint"></span></div><div class="kpis" id="revKpis"></div></div>
-      <div class="grid2">
-        <div class="section"><div class="section-head"><h2>Billing % by ESD</h2></div><div id="revBillChart"></div></div>
-        <div class="section"><div class="section-head"><h2>Collection Efficiency % by ESD</h2></div><div id="revCeChart"></div></div>
+      <div class="rev-panes">
+        <section class="section rev-pane">
+          <div class="section-head"><h2>Chilapathar ESD</h2><span class="hint" id="revHint-CHILAPATHAR"></span></div>
+          <div class="kpis" id="revKpis-CHILAPATHAR"></div>
+          <div class="rev-charts">
+            <div><div class="section-head"><h2>Billing %</h2></div><div id="revBillChart-CHILAPATHAR"></div></div>
+            <div><div class="section-head"><h2>Collection Efficiency %</h2></div><div id="revCeChart-CHILAPATHAR"></div></div>
+          </div>
+          <div class="section-head rev-table-head"><h2>Revenue &amp; efficiency by month</h2><button class="export" data-export="revTable-CHILAPATHAR">Export XLS</button></div>
+          <div id="revTable-CHILAPATHAR"></div>
+        </section>
+        <section class="section rev-pane">
+          <div class="section-head"><h2>Jonai ESD</h2><span class="hint" id="revHint-JONAI"></span></div>
+          <div class="kpis" id="revKpis-JONAI"></div>
+          <div class="rev-charts">
+            <div><div class="section-head"><h2>Billing %</h2></div><div id="revBillChart-JONAI"></div></div>
+            <div><div class="section-head"><h2>Collection Efficiency %</h2></div><div id="revCeChart-JONAI"></div></div>
+          </div>
+          <div class="section-head rev-table-head"><h2>Revenue &amp; efficiency by month</h2><button class="export" data-export="revTable-JONAI">Export XLS</button></div>
+          <div id="revTable-JONAI"></div>
+        </section>
       </div>
-      <div class="section"><div class="section-head"><h2>Revenue &amp; efficiency by month</h2><button class="export" data-export="revTable">Export XLS</button></div><div id="revTable"></div></div>
     </section>
 
     <!-- 3 BILLING -->
@@ -1628,7 +1701,6 @@ function renderDaily(){
 }
 
 function renderRevenue(){
-  fillSelect('revEsd',[{v:'BOTH',t:'Chilapathar + Jonai'}].concat(DATA.esds.map(e=>({v:e,t:esdTitle(e)}))) ,S.revEsd);
   fillSelect('revYear',yearOpts(DATA.months),S.revYear);
   const allQuarters=quarterOpts(DATA.months||[]);
   const quarterSel=selectedValues('revQuarters',allQuarters,[]).sort();
@@ -1638,35 +1710,36 @@ function renderRevenue(){
   $('#revMonth').title=quarterActive?'Quarter selection overrides Month':'';
   fillCheckDropdown('ddRevQuarterPanel',allQuarters,quarterSel,v=>v);
   ddButtonLabel('ddRevQuarterBtn','Quarter',quarterSel,allQuarters,v=>v);
-  const esds=orderedEsds(selectedEsdList(S.revEsd));
-  const effFor=(e,k)=> (DATA.eff[DATA.esd_sheet_names[e]]||{})[k]||{};
   const matchRev=k=>!quarterActive||quarterSel.includes(quarterOf(k));
-  const rows=esds.flatMap(e=>revRows(e,S.revYear,quarterActive?'':S.revMonth,matchRev));
-  const latest={}; rows.forEach(r=>{ if(!latest[r.esd]||r.key>latest[r.esd].key) latest[r.esd]=r; });
-  kpiCards('revKpis',esds.flatMap(e=>{
-    const r=latest[e]; if(!r) return [{label:esdTitle(e)+' · snapshot',value:'—',sub:'no data',group:e}];
-    return [
-      {label:esdTitle(e)+' · Total consumers',value:fmt(r.total_consumers),sub:'billable '+fmt(r.billable_consumers),group:e},
-      {label:esdTitle(e)+' · Consumer billed',value:fmt(r.consumer_billed),sub:'billing '+pct(r.billing_pct),color:'blue',group:e},
-      {label:esdTitle(e)+' · Arrear demand',value:fmt(r.arrear_demand),sub:'collection '+fmt(r.arrear_collection),color:'amber',group:e},
-      {label:esdTitle(e)+' · CE',value:pct(effFor(e,r.key).ce),sub:monthLabel(r.key),color:'ce-highlight',group:e},
-      {label:esdTitle(e)+' · BE',value:pct(effFor(e,r.key).be),sub:monthLabel(r.key),group:e},
-      {label:esdTitle(e)+' · AT&C Loss',value:pct(effFor(e,r.key).atn),sub:monthLabel(r.key),color:e==='Jonai'?'amber':'',group:e}
-    ];
-  }));
-  $('#revHint').textContent = (quarterActive?quarterSel.join(', ')+' · ':'')+
-    rows.length+' month row(s) · latest '+(rows.length?rows.map(r=>r.key).sort().pop():'—');
-  bars('revBillChart',esds.map(e=>({name:e,value:num((latest[e]||{}).billing_pct),display:pct((latest[e]||{}).billing_pct)})),{dec:1});
-  bars('revCeChart',esds.map(e=>({name:e,value:num(effFor(e,(latest[e]||{}).key).ce),display:pct(effFor(e,(latest[e]||{}).key).ce)}),{dec:1,color:'linear-gradient(90deg,#7c5cff,#2aa8c8)'}));
-  table('revTable',[
-    {key:'esd',label:'ESD',l:true},{key:'key',label:'Month',l:true},{key:'total_consumers',label:'Total consumers'},
+  const cols=[
+    {key:'key',label:'Month',l:true},{key:'total_consumers',label:'Total consumers'},
     {key:'billable_consumers',label:'Billable consumers'},{key:'consumer_billed',label:'Consumer billed'},
     {key:'billing_pct',label:'Billing %'},{key:'arrear_demand',label:'Arrear demand'},
     {key:'arrear_collection',label:'Arrear collection'},{key:'be',label:'BE %'},{key:'ce',label:'CE %'},{key:'atn',label:'AT&C Loss %'}
-  ],rows.map(r=>{const x=effFor(r.esd,r.key);return {esd:r.esd,key:monthLabel(r.key),
-    total_consumers:fmt(r.total_consumers),billable_consumers:fmt(r.billable_consumers),consumer_billed:fmt(r.consumer_billed),
-    billing_pct:pct(r.billing_pct),arrear_demand:fmt(r.arrear_demand),arrear_collection:fmt(r.arrear_collection),
-    be:pct(x.be),ce:pct(x.ce),atn:pct(x.atn)};}),'revTable');
+  ];
+  orderedEsds(DATA.esds).forEach(e=>{
+    const effFor=k=>(DATA.eff[DATA.esd_sheet_names[e]]||{})[k]||{};
+    const rows=revRows(e,S.revYear,quarterActive?'':S.revMonth,matchRev);
+    const latest=rows.length?rows[rows.length-1]:null;
+    const cur=latest?effFor(latest.key):{};
+    kpiCards('revKpis-'+e, latest ? [
+      {label:'Total consumers',value:fmt(latest.total_consumers),sub:'billable '+fmt(latest.billable_consumers),group:e},
+      {label:'Consumer billed',value:fmt(latest.consumer_billed),sub:'billing '+pct(latest.billing_pct),color:'blue',group:e},
+      {label:'Arrear demand',value:fmt(latest.arrear_demand),sub:'collection '+fmt(latest.arrear_collection),color:'amber',group:e},
+      {label:'CE',value:pct(cur.ce),sub:monthLabel(latest.key),color:'ce-highlight',group:e},
+      {label:'BE',value:pct(cur.be),sub:monthLabel(latest.key),group:e},
+      {label:'AT&C Loss',value:pct(cur.atn),sub:monthLabel(latest.key),color:'red',group:e}
+    ] : [{label:'Snapshot',value:'—',sub:'no data for the selected period',group:e}]);
+    $('#revHint-'+e).textContent=(quarterActive?quarterSel.join(', ')+' · ':'')+
+      rows.length+' month row(s) · latest '+(latest?latest.key:'—');
+    const recent=rows.slice(-12);
+    bars('revBillChart-'+e,recent.map(r=>({name:monthLabel(r.key),value:num(r.billing_pct),display:pct(r.billing_pct)})),{dec:1});
+    bars('revCeChart-'+e,recent.map(r=>({name:monthLabel(r.key),value:num(effFor(r.key).ce),display:pct(effFor(r.key).ce)})),{dec:1,color:'linear-gradient(90deg,#7c5cff,#2aa8c8)'});
+    table('revTable-'+e,cols,rows.map(r=>{const x=effFor(r.key);return {key:monthLabel(r.key),
+      total_consumers:fmt(r.total_consumers),billable_consumers:fmt(r.billable_consumers),consumer_billed:fmt(r.consumer_billed),
+      billing_pct:pct(r.billing_pct),arrear_demand:fmt(r.arrear_demand),arrear_collection:fmt(r.arrear_collection),
+      be:pct(x.be),ce:pct(x.ce),atn:pct(x.atn)};}),'revTable-'+e);
+  });
 }
 
 function renderBilling(){
@@ -2431,7 +2504,7 @@ function setTab(tab){
 }
 function bind(){
   $$('#tabBar button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
-  [['revEsd','revEsd'],['revYear','revYear'],['revMonth','revMonth'],
+  [['revYear','revYear'],['revMonth','revMonth'],
    ['billEsd','billEsd'],['billYear','billYear'],['billMonth','billMonth'],
    ['outEsd','outEsd'],['outYear','outYear'],['outMonth','outMonth']].forEach(([id,key])=>{
     $('#'+id).addEventListener('change',e=>{
@@ -2694,6 +2767,8 @@ async function load(){
   const r=await fetch('/api/data');
   DATA=await r.json();
   invalidate();
+  // Daily always opens on the latest date available in Drive.
+  S.dailyDates=null; S.nlecDates=null;
   applyCurrentPeriodDefaults();
   pullRectifiedDemand();
   $('#syncTime').textContent=new Date(DATA.generated_at).toLocaleString('en-IN');
@@ -2717,7 +2792,7 @@ load().catch(e=>{
   $('#statusDot').classList.add('warn'); console.error(e);
 });
 setInterval(async()=>{ try{const d=await (await fetch('/api/data')).json();
-  if(DATA&&d.generated_at!==DATA.generated_at){DATA=d;invalidate();applyCurrentPeriodDefaults();pullRectifiedDemand();renderAll();$('#syncTime').textContent=new Date(d.generated_at).toLocaleString('en-IN');} }catch(e){} },60000);
+  if(DATA&&d.generated_at!==DATA.generated_at){DATA=d;invalidate();S.dailyDates=null;S.nlecDates=null;applyCurrentPeriodDefaults();pullRectifiedDemand();renderAll();$('#syncTime').textContent=new Date(d.generated_at).toLocaleString('en-IN');} }catch(e){} },60000);
 </script>
 </body>
 </html>
