@@ -1722,12 +1722,14 @@ function renderRevenue(){
     const rows=revRows(e,S.revYear,quarterActive?'':S.revMonth,matchRev);
     const latest=rows.length?rows[rows.length-1]:null;
     const cur=latest?effFor(latest.key):{};
+    // CE comes from the APDCL PERFORMANCE REPORT; fall back to the sheet if absent.
+    const ceFor=r=>(r&&r.ce!=null)?r.ce:effFor(r?r.key:'').ce;
     kpiCards('revKpis-'+e, latest ? [
       {label:'Total consumers',value:fmt(latest.total_consumers),sub:'billable '+fmt(latest.billable_consumers),group:e},
       {label:'Consumer billed',value:fmt(latest.consumer_billed),sub:'billable '+fmt(latest.billable_consumers),color:'blue',group:e},
       {label:'Billing %',value:pct(latest.billing_pct),sub:'calculated · billed ÷ billable',color:'green',group:e},
       {label:'Current Demand',value:fmt(latest.current_demand),sub:'collection '+fmt(latest.total_collection),color:'amber',group:e},
-      {label:'CE',value:pct(cur.ce),sub:monthLabel(latest.key),color:'ce-highlight',group:e},
+      {label:'CE',value:pct(ceFor(latest)),sub:monthLabel(latest.key)+' · perf report',color:'ce-highlight',group:e},
       {label:'BE',value:pct(cur.be),sub:monthLabel(latest.key),group:e},
       {label:'AT&C Loss',value:pct(cur.atn),sub:monthLabel(latest.key),color:'red',group:e}
     ] : [{label:'Snapshot',value:'—',sub:'no data for the selected period',group:e}]);
@@ -1735,11 +1737,11 @@ function renderRevenue(){
       rows.length+' month row(s) · latest '+(latest?latest.key:'—');
     const recent=rows.slice(-12);
     bars('revBillChart-'+e,recent.map(r=>({name:monthLabel(r.key),value:num(r.billing_pct),display:pct(r.billing_pct)})),{dec:1});
-    bars('revCeChart-'+e,recent.map(r=>({name:monthLabel(r.key),value:num(effFor(r.key).ce),display:pct(effFor(r.key).ce)})),{dec:1,color:'linear-gradient(90deg,#7c5cff,#2aa8c8)'});
+    bars('revCeChart-'+e,recent.map(r=>({name:monthLabel(r.key),value:num(ceFor(r)),display:pct(ceFor(r))})),{dec:1,color:'linear-gradient(90deg,#7c5cff,#2aa8c8)'});
     table('revTable-'+e,cols,rows.map(r=>{const x=effFor(r.key);return {key:monthLabel(r.key),
       total_consumers:fmt(r.total_consumers),billable_consumers:fmt(r.billable_consumers),consumer_billed:fmt(r.consumer_billed),
       billing_pct:pct(r.billing_pct),current_demand:fmt(r.current_demand),arrear_collection:fmt(r.arrear_collection),
-      be:pct(x.be),ce:pct(x.ce),atn:pct(x.atn)};}),'revTable-'+e);
+      be:pct(x.be),ce:pct(ceFor(r)),atn:pct(x.atn)};}),'revTable-'+e);
   });
 }
 

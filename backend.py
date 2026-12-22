@@ -43,7 +43,7 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(BASE, "cache")
 FILES_DIR = os.path.join(CACHE, "files")
 PARSED_DIR = os.path.join(CACHE, "parsed")
-PARSER_VERSION = "1"
+PARSER_VERSION = "2"
 os.makedirs(FILES_DIR, exist_ok=True)
 os.makedirs(PARSED_DIR, exist_ok=True)
 META_PATH = os.path.join(CACHE, "meta.json")
@@ -862,6 +862,7 @@ def parse_perf(local, name):
         if division != "chilapathar" or sub not in ESDS_LOWER:
             continue
         rec = {k: num(get(r, v)) for k, v in fields.items()}
+        rec["ce"] = optional_num(get(r, "Collection Efficiency"))
         rec["billing_pct"] = round(rec["consumer_billed"] / rec["billable_consumers"] * 100, 2) \
             if rec["billable_consumers"] else 0.0
         out[f"{sub.upper()}|{key_of(year, month)}"] = rec
