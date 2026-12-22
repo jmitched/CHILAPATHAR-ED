@@ -63,6 +63,10 @@ F_ANTITHEFT = "1hX_hBzwQC_FQ73gEgO9nKC19qYpM7xyS"  # Antitheft & Arrear Drives m
 SHEET_FILE_ID = "1F8wPtoMcc_G3LahfKkPqmbtv47Gq3VVD"      # NLEC REV DATA.xlsx
 F_REV_BILLING = "119-FpuR9YdR_m2fUP0aeb_DKIfmMOtQ0"       # Billing efficiency CSVs (consumers, billing %)
 F_REV_COLLECTION = "1sn93Mz5EuPKuOI1OVSb8IbsrBoiWf8ki"    # Collection efficiency CSVs (demand, collection, CE)
+F_SMART = "1XW8tUc76UDKh7xcNbHUh6RkrerWZsM_U"             # Smart meter negative balance consumer lists
+SMART_CAT_SHEET = "1z6xOs18ocpN_jdWw7ToZ43dqc4Jqdrdz"     # APDCL consumer categories and codes
+SMART_CAT_GID = "1094177101"
+SMART_CAT_PATH = os.path.join(CACHE, "smart_categories.json")
 SHEET_ID = "1uYz9cpL0FH53cf13259DsRxfMMtrEZQY"          # legacy NLEC REV DATA sheet fallback
 SHEET_TABS = [
     ("BE", "be", "be"),
@@ -388,6 +392,73 @@ def parse_rev_metric(local, name, kind):
                 "ce": optional_num(get(row, "Efficiency %")),
             }
         out.append((esd, key, rec))
+    return out
+
+
+def smart_category_map():
+    """Category code -> display name from the APDCL category sheet.
+
+    Falls back to the last saved copy when the sheet is unreachable."""
+    url = (f"https://docs.google.com/spreadsheets/d/{SMART_CAT_SHEET}/gviz/tq"
+           f"?tqx=out:csv&gid={SMART_CAT_GID}")
+    mapping = {}
+    try:
+        text = urlopen(url, timeout=60).read().decode("utf-8-sig", "replace")
+        for row in csv.reader(io.StringIO(text)):
+            if len(row) >= 4 and row[1].strip() and row[3].strip():
+                mapping[row[1].strip()] = clean(row[3])
+        if mapping:
+            with open(SMART_CAT_PATH, "w", encoding="utf-8") as f:
+                json.dump(mapping, f)
+    except Exception as exc:
+        print(f"[{datetime.now():%H:%M:%S}] category sheet unavailable: {exc}", file=sys.stderr)
+    if not mapping:
+        try:
+            with open(SMART_CAT_PATH, encoding="utf-8") as f:
+                mapping = json.load(f)
+        except (OSError, ValueError):
+            mapping = {}
+    return mapping
+
+
+def discover_smart():
+    """Consumer-list CSVs in the smart meter negative balance folder."""
+    out = []
+    try:
+        for entry in list_folder(F_SMART):
+            if entry["name"].lower().endswith(".csv"):
+                out.append((entry["id"], entry["name"]))
+    except Exception as exc:
+        print(f"[{datetime.now():%H:%M:%S}] smart meter folder unavailable: {exc}", file=sys.stderr)
+    return out
+
+
+def parse_smart_file(local, name):
+    """Return [esd, consumer, name, category code, department, balance, last recharge]."""
+    with open(local, "rb") as f:
+        rows = list(csv.reader(io.StringIO(f.read().decode("utf-8-sig", "replace"))))
+    if not rows:
+        return []
+    col = {clean(h).lower(): i for i, h in enumerate(rows[0])}
+
+    def get(row, field):
+        i = col.get(field.lower())
+        return row[i] if i is not None and i < len(row) else ""
+
+    esd = esd_from_text(name) or ""
+    out = []
+    for row in rows[1:]:
+        consumer = clean(get(row, "Consumer No"))
+        if not consumer:
+            continue
+        raw_date = clean(get(row, "Last Recharge Date"))
+        try:
+            last = datetime.strptime(raw_date[:10], "%d/%m/%Y").date().isoformat()
+        except ValueError:
+            last = ""
+        out.append([esd, consumer, clean(get(row, "Consumer Name")),
+                    clean(get(row, "Category Code")), clean(get(row, "Department Name")),
+                    num(get(row, "Current Balance")), last])
     return out
 
 
@@ -1513,9 +1584,11 @@ def build_data(force=False):
     found = discover()
     daily_entries = daily_sources()
     rev_entries = rev_metric_sources()
+    smart_entries = discover_smart()
     all_entries = [x for group in found.values() for x in group] + \
         [(f["id"], f["name"], None) for d in daily_entries for f in d["files"]] + \
-        [(fid, name, None) for fid, name, _ in rev_entries]
+        [(fid, name, None) for fid, name, _ in rev_entries] + \
+        [(fid, name, None) for fid, name in smart_entries]
     if SHEET_FILE_ID:
         all_entries.append((SHEET_FILE_ID, "NLEC REV DATA.xlsx", None))
     prefetch_tokens(all_entries, meta, force)
@@ -1523,7 +1596,16 @@ def build_data(force=False):
                   for fid, name, _ in found.get(kind, [])]
     fetch_list += [(f["id"], f["name"], "daily") for d in daily_entries for f in d["files"]]
     fetch_list += rev_entries
+    fetch_list += [(fid, name, "smart") for fid, name in smart_entries]
     acquire_all(fetch_list, meta, force)
+
+    smart_rows = {e: [] for e in ESDS}
+    for file_id, name in smart_entries:
+        local = acquire(file_id, name, "smart", meta, force)
+        for row in parsed_result(file_id, meta, "smart", name, lambda: parse_smart_file(local, name)):
+            if row[0] in smart_rows:
+                smart_rows[row[0]].append(row[1:])
+    smart_categories = smart_category_map()
 
     rev_metrics = {e: {} for e in ESDS}
     for file_id, name, kind in rev_entries:
@@ -1615,6 +1697,13 @@ def build_data(force=False):
         "month_names": MONTH_NAMES,
         "pending_service": pending_service,
         "rev_metrics": rev_metrics,
+        "smart_meter": {
+            "as_on": today.isoformat(),
+            "cols": ["consumer", "name", "category_code", "department", "balance", "last_recharge"],
+            "rows": smart_rows,
+            "categories": smart_categories,
+            "source_folder_id": F_SMART,
+        },
         "antitheft_arrear": (parse_antitheft_arrear() if True else {"months":[]}),
     }
     with open(DATA_PATH, "w", encoding="utf-8") as f:
