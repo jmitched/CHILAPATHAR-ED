@@ -11,7 +11,9 @@ from __future__ import annotations
 import base64
 
 import csv
+import email.utils
 import gzip
+import hashlib
 import io
 import json
 import os
@@ -64,6 +66,7 @@ SHEET_FILE_ID = "1F8wPtoMcc_G3LahfKkPqmbtv47Gq3VVD"      # NLEC REV DATA.xlsx
 F_REV_BILLING = "119-FpuR9YdR_m2fUP0aeb_DKIfmMOtQ0"       # Billing efficiency CSVs (consumers, billing %)
 F_REV_COLLECTION = "1sn93Mz5EuPKuOI1OVSb8IbsrBoiWf8ki"    # Collection efficiency CSVs (demand, collection, CE)
 F_SMART = "1XW8tUc76UDKh7xcNbHUh6RkrerWZsM_U"             # Smart meter negative balance consumer lists
+F_JJM = "1bIQJxLwGQEPJq_30Z3vy0vXKmmhCBLAI"                # JJM consumer lists (CHESD / JESD)
 SMART_CAT_SHEET = "1z6xOs18ocpN_jdWw7ToZ43dqc4Jqdrdz"     # APDCL consumer categories and codes
 SMART_CAT_GID = "1094177101"
 SMART_CAT_PATH = os.path.join(CACHE, "smart_categories.json")
@@ -462,6 +465,36 @@ def parse_smart_file(local, name):
     return out
 
 
+def discover_jjm():
+    """JJM consumer list workbooks (CHESD / JESD)."""
+    out = []
+    try:
+        for entry in list_folder(F_JJM):
+            if entry["name"].lower().endswith((".xlsx", ".xls", ".csv")):
+                out.append((entry["id"], entry["name"]))
+    except Exception as exc:
+        print(f"[{datetime.now():%H:%M:%S}] JJM folder unavailable: {exc}", file=sys.stderr)
+    return out
+
+
+def parse_jjm_consumers(local):
+    """Consumer numbers (digits only) from a JJM consumer list."""
+    rows = workbook_rows(local, 20)
+    if not rows:
+        return []
+    col = {clean(h).lower(): i for i, h in enumerate(rows[0])}
+    idx = col.get("consumer no")
+    if idx is None:
+        return []
+    out = []
+    for row in rows[1:]:
+        value = clean(row[idx]) if idx < len(row) else ""
+        digits = re.sub(r"\D", "", value)
+        if digits:
+            out.append(digits)
+    return out
+
+
 def daily_sources():
     """Discover dated CSVs in the year / month / day folder tree.
 
@@ -602,6 +635,25 @@ def build_daily_entry(entry, meta, force, sources):
         sources.append({"kind": f"Daily units billed · {detail['label']}",
                         "name": "UNITS BILLED", "id": "daily-units"})
     return detail
+
+
+TAB_SOURCE_KINDS = {
+    "daily": ("daily",),
+    "revenue": ("perf", "sheet-file", "sheet", "rev-billing", "rev-collection"),
+    "billing": ("billing",),
+    "outstanding": ("outstanding",),
+    "smart": ("smart",),
+    "data": ("pending", "jjm", "smart"),
+}
+
+
+def token_modified(token):
+    """Drive Last-Modified (ISO) from a saved "size|Last-Modified" token."""
+    part = str(token or "").split("|", 1)[-1].strip()
+    try:
+        return email.utils.parsedate_to_datetime(part).astimezone(timezone.utc).isoformat()
+    except (TypeError, ValueError):
+        return None
 
 
 def head_token(file_id, url=None):
@@ -1461,7 +1513,7 @@ def parse_antitheft_arrear():
             months.append({"month_key":"", "month_label": clean(f.get("name","")), "as_of":"", "antitheft":[], "arrear":[], "source_id": f.get("id"), "source_name": f.get("name",""), "error": str(e)})
     months.sort(key=lambda x: x.get("month_key") or "", reverse=True)
     return {"source_folder_id": F_ANTITHEFT, "months": months, "pulled_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
-def parse_outstanding(local, name, esd, today):
+def parse_outstanding(local, name, esd, today, jjm_ids=None):
     rows = workbook_rows(local, 39)
     if not rows:
         return None
@@ -1479,6 +1531,7 @@ def parse_outstanding(local, name, esd, today):
     payment_months = defaultdict(lambda: [0, 0.0])
     feeder_payment_months = defaultdict(lambda: defaultdict(lambda: [0, 0.0]))
     ageing_consumers = []
+    jjm_rows = []
     total_rows = 0
 
     for row in rows[1:]:
@@ -1486,6 +1539,13 @@ def parse_outstanding(local, name, esd, today):
         if not consumer and not clean(g(row, "Consumer Name")):
             continue
         total_rows += 1
+        if jjm_ids and re.sub(r"\D", "", consumer) in jjm_ids:
+            full = {"ESD": esd}
+            for h, v in zip(rows[0], row):
+                h = clean(h)
+                if h:
+                    full[h] = clean(v)
+            jjm_rows.append(full)
         cat = clean(g(row, "Category")) or "UNKNOWN"
         feed = clean(g(row, "Feeder Name")) or "UNKNOWN"
         amt = num(g(row, "Outstanding"))
@@ -1574,6 +1634,7 @@ def parse_outstanding(local, name, esd, today):
         },
         "ageing_consumers_cols": ["esd","consumer","name","phone","category","feeder","outstanding","status","meter","indexed","paid"],
         "ageing_consumers_rows": [[c.get("esd",""),c.get("consumer",""),c.get("name",""),c.get("phone",""),c.get("category",""),c.get("feeder",""),c.get("outstanding",0),c.get("status",""),c.get("meter",""),c.get("indexed",""),c.get("paid","")] for c in ageing_consumers],
+        "jjm_rows": jjm_rows,
     }
 
 
@@ -1585,10 +1646,12 @@ def build_data(force=False):
     daily_entries = daily_sources()
     rev_entries = rev_metric_sources()
     smart_entries = discover_smart()
+    jjm_entries = discover_jjm()
     all_entries = [x for group in found.values() for x in group] + \
         [(f["id"], f["name"], None) for d in daily_entries for f in d["files"]] + \
         [(fid, name, None) for fid, name, _ in rev_entries] + \
-        [(fid, name, None) for fid, name in smart_entries]
+        [(fid, name, None) for fid, name in smart_entries] + \
+        [(fid, name, None) for fid, name in jjm_entries]
     if SHEET_FILE_ID:
         all_entries.append((SHEET_FILE_ID, "NLEC REV DATA.xlsx", None))
     prefetch_tokens(all_entries, meta, force)
@@ -1597,7 +1660,18 @@ def build_data(force=False):
     fetch_list += [(f["id"], f["name"], "daily") for d in daily_entries for f in d["files"]]
     fetch_list += rev_entries
     fetch_list += [(fid, name, "smart") for fid, name in smart_entries]
+    fetch_list += [(fid, name, "jjm") for fid, name in jjm_entries]
     acquire_all(fetch_list, meta, force)
+
+    kind_by_id = {fid: kind for fid, _name, kind in fetch_list}
+    if SHEET_FILE_ID:
+        kind_by_id[SHEET_FILE_ID] = "sheet-file"
+    last_updates = {}
+    for tab, kinds in TAB_SOURCE_KINDS.items():
+        stamps = [token_modified(meta.get(fid, {}).get("token"))
+                  for fid, kind in kind_by_id.items() if kind in kinds]
+        stamps = [s for s in stamps if s]
+        last_updates[tab] = max(stamps) if stamps else None
 
     smart_rows = {e: [] for e in ESDS}
     for file_id, name in smart_entries:
@@ -1606,6 +1680,12 @@ def build_data(force=False):
             if row[0] in smart_rows:
                 smart_rows[row[0]].append(row[1:])
     smart_categories = smart_category_map()
+
+    jjm_ids = set()
+    for file_id, name in jjm_entries:
+        local = acquire(file_id, name, "jjm", meta, force)
+        jjm_ids.update(parsed_result(file_id, meta, "jjm", name, lambda: parse_jjm_consumers(local)))
+    jjm_sig = hashlib.md5(",".join(sorted(jjm_ids)).encode()).hexdigest() if jjm_ids else ""
 
     rev_metrics = {e: {} for e in ESDS}
     for file_id, name, kind in rev_entries:
@@ -1638,13 +1718,22 @@ def build_data(force=False):
                 billing[esd][parsed["key"]] = parsed
                 sources.append({"kind": f"Billing report · {esd.title()}", "name": name, "id": file_id})
 
+    jjm_by_consumer = {}
     for file_id, name, esd in found["outstanding"]:
         p = acquire(file_id, name, "outstanding", meta, force)
-        parsed = parsed_result(file_id, meta, "outstanding", f"{esd}|{today.isoformat()}",
-                               lambda: parse_outstanding(p, name, esd, today))
+        parsed = parsed_result(file_id, meta, "outstanding", f"{esd}|{today.isoformat()}|{jjm_sig}",
+                               lambda: parse_outstanding(p, name, esd, today, jjm_ids))
         if parsed:
             outstanding[esd] = parsed
+            for rec in parsed.get("jjm_rows") or []:
+                jjm_by_consumer[rec.get("Consumer No", "")] = rec
             sources.append({"kind": f"Outstanding · {esd.title()}", "name": name, "id": file_id})
+    jjm_rows = list(jjm_by_consumer.values())
+    jjm_cols = ["ESD"]
+    for rec in jjm_rows:
+        for k in rec:
+            if k not in jjm_cols:
+                jjm_cols.append(k)
 
     pending_service = {}
     for file_id, name, esd in found.get("pending", []):
@@ -1697,6 +1786,8 @@ def build_data(force=False):
         "month_names": MONTH_NAMES,
         "pending_service": pending_service,
         "rev_metrics": rev_metrics,
+        "last_updates": last_updates,
+        "jjm": {"cols": jjm_cols, "rows": jjm_rows, "consumers": len(jjm_ids)},
         "smart_meter": {
             "as_on": today.isoformat(),
             "cols": ["consumer", "name", "category_code", "department", "balance", "last_recharge"],

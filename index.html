@@ -299,6 +299,13 @@ tbody tr:hover{background:#f1f7fc}
 body.mobile-view .rev-panes{grid-template-columns:1fr;gap:10px}
 .out-tables{display:grid;gap:14px}
 .out-h3{font-size:11px;color:#5a6c80;margin:0 0 6px;letter-spacing:.4px;font-weight:700}
+.tab-updated{font-size:11px;color:var(--muted);align-self:center;white-space:nowrap;
+  background:#f2f6fa;border:1px solid var(--border);border-radius:20px;padding:4px 10px;font-weight:600}
+.data-process-list{display:flex;flex-direction:column;gap:6px;align-items:flex-start;margin:4px 0 10px}
+.data-process-list .export{display:flex;align-items:center;gap:10px;width:min(620px,100%);text-align:left;
+  padding:9px 12px;font-size:12px;letter-spacing:.3px}
+.data-process-list .export b{min-width:16px;color:var(--navy);font-size:12px}
+.data-process-list .arrow{flex:1;color:#9db0c4;letter-spacing:1px;overflow:hidden;white-space:nowrap}
 </style>
 <script>
 (function () {
@@ -485,8 +492,7 @@ body.mobile-view .rev-panes{grid-template-columns:1fr;gap:10px}
     <button data-tab="revenue"><span class="num">02</span>Revenue Data</button>
     <button data-tab="billing"><span class="num">03</span>Billing Data</button>
     <button data-tab="outstanding"><span class="num">04</span>Outstanding Data</button>
-    <button data-tab="smart"><span class="num">05</span>Smart Meter -VE Balance</button>
-    <button data-tab="drives"><span class="num">06</span>Antitheft &amp; Arrear Drives</button>
+    <button data-tab="drives"><span class="num">05</span>Antitheft &amp; Arrear Drives</button>
     <button data-tab="data">Data</button>
   </nav>
 
@@ -499,6 +505,7 @@ body.mobile-view .rev-panes{grid-template-columns:1fr;gap:10px}
           <div class="dd-panel" data-dd="dailydate" id="ddDailyDatePanel"></div>
         </div>
         <button type="button" class="reset-btn" id="dailyCurrentBtn" title="Jump to the latest date available in Google Drive">↩ Latest Date</button>
+        <span class="tab-updated" id="tabUpdated-daily"></span>
         <div class="note">ED showing: <b id="dailyDate"></b></div>
         <div class="note admin-only">Source: daily sub-division performance CSV. The latest date is selected by default for ED and NLEC.</div>
       </div>
@@ -538,6 +545,7 @@ body.mobile-view .rev-panes{grid-template-columns:1fr;gap:10px}
           <div class="dd-panel" data-dd="revquarter" id="ddRevQuarterPanel"></div>
         </div>
         <div class="ctl"><label>Month</label><select id="revMonth"></select></div>
+        <span class="tab-updated" id="tabUpdated-revenue"></span>
         <div class="note">Selecting quarters shows all months in those quarters and overrides Month.</div>
         <div class="note admin-only">Source: <b>APDCL PERFORMANCE REPORT</b> folder + BE / CE / AT&amp;C sheet.</div>
       </div>
@@ -571,6 +579,7 @@ body.mobile-view .rev-panes{grid-template-columns:1fr;gap:10px}
         <div class="ctl"><label>ESD</label><select id="billEsd"></select></div>
         <div class="ctl"><label>Year</label><select id="billYear"></select></div>
         <div class="ctl"><label>Month</label><select id="billMonth"></select></div>
+        <span class="tab-updated" id="tabUpdated-billing"></span>
         <div class="note admin-only">Source: <b>BILLING REPORT</b> folder (CHILAPATHAR / JONAI). Units from <b>UNIB</b>, billing mode from <b>Updated By</b>.</div>
       </div>
       <div class="section"><div class="section-head"><h2>Billing quality snapshot</h2><span class="hint" id="billHint"></span></div><div class="kpis" id="billKpis"></div></div>
@@ -668,6 +677,7 @@ body.mobile-view .rev-panes{grid-template-columns:1fr;gap:10px}
       <div class="controls">
         <div class="ctl"><label>Year</label><select id="outYear"></select></div>
         <div class="ctl"><label>Month</label><select id="outMonth"></select></div>
+        <span class="tab-updated" id="tabUpdated-outstanding"></span>
         <div class="note admin-only">Source: <b>billingPaymentStatus</b> folder. Ageing counted from <b>Last Payment Date</b> as on <b id="asOn"></b>.</div>
       </div>
       <div class="rev-panes">
@@ -766,52 +776,7 @@ body.mobile-view .rev-panes{grid-template-columns:1fr;gap:10px}
       </div>
     </section>
 
-    <!-- 5 SMART METER -VE BALANCE -->
-    <section class="panel" id="panel-smart">
-      <div class="controls">
-        <div class="ctl"><label>ESD</label><select id="smartEsd"></select></div>
-        <div class="dropdown">
-          <button type="button" class="dd-btn" id="ddSmartMonthsBtn" data-dd-toggle>Not recharged · all</button>
-          <div class="dd-panel" data-dd="smartmonths" id="ddSmartMonthsPanel"></div>
-        </div>
-        <div class="ctl"><label>Sort</label>
-          <select id="smartSort">
-            <option value="balance">Current Balance · most negative</option>
-            <option value="balance-desc">Current Balance · highest</option>
-            <option value="months">Months not recharged</option>
-            <option value="consumer">Consumer No</option>
-          </select>
-        </div>
-        <div class="ctl"><label>Search</label><input id="smartSearch" type="search" placeholder="Consumer, name, department" style="padding:9px 11px;border:1px solid var(--border);border-radius:9px;background:#f7fafc;font-size:13px"></div>
-        <div class="note admin-only">Source: <b>Smart meter negative balance</b> consumer lists. Recharge age = full months from <b>Last Recharge Date</b> to today. Category names from the APDCL category sheet.</div>
-      </div>
-      <div class="section"><div class="section-head"><h2>Smart meter negative balance</h2><span class="hint" id="smartHint"></span></div><div class="kpis" id="smartKpis"></div></div>
-      <div class="rev-panes">
-        <div class="section rev-pane">
-          <div class="section-head"><h2>Category-wise negative balance</h2><button class="export" data-export="smartCatTable">Export XLSX</button></div>
-          <div id="smartCatTable"></div>
-        </div>
-        <div class="section rev-pane">
-          <div class="section-head"><h2>Department-wise negative balance</h2><button class="export" data-export="smartDeptTable">Export XLSX</button></div>
-          <div id="smartDeptTable"></div>
-        </div>
-      </div>
-      <div class="section">
-        <div class="section-head">
-          <h2>Consumer-wise negative balance</h2>
-          <div class="filters">
-            <span class="hint" id="smartDetailCount"></span>
-            <button class="export" id="smartLoadBtn" type="button">Load / Compute Data</button>
-            <button class="export" data-export="smartDetailTable">Export XLSX</button>
-          </div>
-        </div>
-        <div class="hint margin" id="smartDetailHint"></div>
-        <div id="smartLoadBarWrap" style="display:none;margin:8px 0"><div style="height:10px;background:#e8eef6;border-radius:8px;overflow:hidden;border:1px solid #d7dee8"><div id="smartLoadBar" style="height:100%;width:0%;background:linear-gradient(90deg,#1b6fb0,#25b7a5);transition:width .15s"></div></div><div class="hint" id="smartLoadPct" style="margin-top:4px">0%</div></div>
-        <div id="smartDetailTable"></div>
-      </div>
-    </section>
-
-    <!-- 6 ANTITHEFT & ARREAR DRIVES -->
+    <!-- 5 ANTITHEFT & ARREAR DRIVES -->
     <section class="panel" id="panel-drives">
       <div class="section">
         <div class="section-head">
@@ -820,6 +785,7 @@ body.mobile-view .rev-panes{grid-template-columns:1fr;gap:10px}
             <label style="font-size:12px;color:#50657f">Month
               <select id="drivesMonth" style="margin-left:6px"></select>
             </label>
+            <span class="tab-updated" id="tabUpdated-drives"></span>
             <button class="export" id="drivesExport" type="button">Export XLS</button>
           </div>
         </div>
@@ -846,15 +812,64 @@ body.mobile-view .rev-panes{grid-template-columns:1fr;gap:10px}
         <div class="section-head">
           <h2>DATA</h2>
           <div class="filters">
+            <span class="tab-updated" id="tabUpdated-data"></span>
             <input id="pendingPassword" type="password" placeholder="Password" autocomplete="off" style="min-width:140px">
-            <button class="export" id="pendingDataBtn" type="button">PENDING SERVICE CONNECTION</button>
-            <button class="export" id="pendingExportXls" type="button" style="display:none">Export XLS</button>
           </div>
         </div>
-        <div class="hint" id="pendingStatus">Enter the password, then press PENDING SERVICE CONNECTION.</div>
+        <div class="data-process-list">
+          <button class="export" id="pendingDataBtn" type="button"><b>1</b> PENDING SERVICE CONNECTION <span class="arrow">----------&gt;&gt;</span> PROCESS</button>
+          <button class="export" id="smartDataBtn" type="button"><b>2.</b> SMART METER NEGATIVE BALANCE <span class="arrow">-------&gt;&gt;</span> PROCESS</button>
+          <button class="export" id="jjmDataBtn" type="button"><b>3.</b> JJM DATA <span class="arrow">-----------------------------&gt;&gt;</span> PROCESS</button>
+        </div>
+        <div class="hint" id="pendingStatus">Enter the password, then press a PROCESS button.</div>
       </div>
       <div id="pendingDataWrap" style="display:none">
-        <div class="section"><div class="section-head"><h2 id="pendingTableTitle"></h2></div><div id="pendingTable"></div></div>
+        <div class="section">
+          <div class="section-head"><h2 id="pendingTableTitle"></h2><button class="export" id="pendingExportXls" type="button" style="display:none">Export XLS</button></div>
+          <div id="pendingTable"></div>
+        </div>
+      </div>
+      <div id="smartDataWrap" style="display:none">
+        <div class="section">
+          <div class="section-head"><h2>SMART METER NEGATIVE BALANCE</h2><span class="hint" id="dataSmartHint"></span></div>
+          <div class="rev-panes">
+            <div class="rev-pane">
+              <div class="section-head"><h2>Chilapathar ESD</h2></div>
+              <div class="section-head"><h2>Category-wise</h2><button class="export" data-export="dataSmartCatTable-CHILAPATHAR">Export XLSX</button></div>
+              <div id="dataSmartCatTable-CHILAPATHAR"></div>
+              <div class="section-head"><h2>Department-wise</h2><button class="export" data-export="dataSmartDeptTable-CHILAPATHAR">Export XLSX</button></div>
+              <div id="dataSmartDeptTable-CHILAPATHAR"></div>
+            </div>
+            <div class="rev-pane">
+              <div class="section-head"><h2>Jonai ESD</h2></div>
+              <div class="section-head"><h2>Category-wise</h2><button class="export" data-export="dataSmartCatTable-JONAI">Export XLSX</button></div>
+              <div id="dataSmartCatTable-JONAI"></div>
+              <div class="section-head"><h2>Department-wise</h2><button class="export" data-export="dataSmartDeptTable-JONAI">Export XLSX</button></div>
+              <div id="dataSmartDeptTable-JONAI"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="jjmDataWrap" style="display:none">
+        <div class="section">
+          <div class="section-head">
+            <h2>JJM DATA</h2>
+            <div class="filters">
+              <div class="dropdown">
+                <button type="button" class="dd-btn" id="ddJjmColsBtn" data-dd-toggle>Columns · all</button>
+                <div class="dd-panel" data-dd="jjmcols" id="ddJjmColsPanel"></div>
+              </div>
+              <button class="export" id="jjmReloadBtn" type="button" title="Display the data with the selected columns">↻ Reload</button>
+              <button class="export" data-export="jjmTable-CHILAPATHAR">Export Chilapathar XLSX</button>
+              <button class="export" data-export="jjmTable-JONAI">Export Jonai XLSX</button>
+            </div>
+          </div>
+          <div class="hint margin" id="jjmHint"></div>
+          <div class="rev-panes">
+            <div><h3 class="out-h3">Chilapathar ESD</h3><div id="jjmTable-CHILAPATHAR"></div></div>
+            <div><h3 class="out-h3">Jonai ESD</h3><div id="jjmTable-JONAI"></div></div>
+          </div>
+        </div>
       </div>
     </section>
   </main>
@@ -1057,7 +1072,7 @@ let DATA = null;
 const S = {tab:'daily',admin:storedAdmin,dailyDates:null,nlecDates:null,
   revEsd:'BOTH',revYear:'',revMonth:'',revQuarters:null,billEsd:'BOTH',billYear:'',billMonth:'',billIssueSel:null,billIssueSearch:'',billHighSearchChilapathar:'',billHighSearchJonai:'',
   billIssueEsds:null,billIssueCats:null,billIssueStatuses:null,billIssueMeters:null,
-  smartEsd:'BOTH',smartMonths:null,smartSort:'balance',smartSearch:'',
+  jjmCols:null,
   outEsd:'BOTH',outYear:'',outMonth:'',outAgeSearch:'',outAgeMinAmount:'',outAgeSort:'months',
   outAgeMonths:null,outAgeCats:null,outAgeEsds:null,outFeeders:null,outConnections:null,outMeters:null,
   periodTouched:{daily:false,rev:false,bill:false,out:false}};
@@ -2265,8 +2280,6 @@ function renderOutstanding(){
   }
 }
 
-const SMART_MONTH_OPTIONS=['1','2','3','6','12','24','never'];
-const smartMonthText=v=>v==='never'?'Never recharged':'≥ '+v+' month'+(v==='1'?'':'s');
 function smartRecords(){
   const sm=(DATA&&DATA.smart_meter)||{};
   const cats=sm.categories||{};
@@ -2284,65 +2297,11 @@ function smartRecords(){
   });
   return out;
 }
-function renderSmart(){
-  const sm=(DATA&&DATA.smart_meter)||{};
-  const esds=orderedEsds(DATA.esds);
-  fillSelect('smartEsd',[{v:'BOTH',t:'Chilapathar + Jonai'}].concat(esds.map(e=>({v:e,t:esdTitle(e)}))),S.smartEsd);
-  const selEsds=selectedEsdList(S.smartEsd);
-  const records=smartRecords().filter(r=>selEsds.includes(r.esd));
-  const totalBal=records.reduce((s,r)=>s+r.balance,0);
-  const never=records.filter(r=>r.months==null).length;
-  kpiCards('smartKpis',[
-    {label:'Consumers',value:fmt(records.length),sub:'with negative balance'},
-    {label:'Negative balance',value:money(totalBal),sub:'total current balance',color:'red'},
-    {label:'Never recharged',value:fmt(never),sub:'no Last Recharge Date',color:'amber'},
-    {label:'Average balance',value:money(records.length?totalBal/records.length:0),sub:'per consumer',color:'blue'}
-  ]);
-  const monthSel=selectedValues('smartMonths',SMART_MONTH_OPTIONS);
-  fillCheckDropdown('ddSmartMonthsPanel',SMART_MONTH_OPTIONS,monthSel,smartMonthText);
-  ddButtonLabel('ddSmartMonthsBtn','Not recharged',monthSel,SMART_MONTH_OPTIONS,smartMonthText);
-  const q=(S.smartSearch||'').trim().toLowerCase();
-  const filtered=records.filter(r=>{
-    if(r.months==null){ if(!monthSel.includes('never')) return false; }
-    else if(!monthSel.some(v=>v!=='never' && r.months>=Number(v))) return false;
-    return !q || [r.consumer,r.name,r.department,r.category].some(v=>String(v||'').toLowerCase().includes(q));
-  });
-  const groupBy=field=>{
-    const m={};
-    filtered.forEach(r=>{ const k=r[field]||'UNASSIGNED'; const g=m[k]||(m[k]={name:k,count:0,balance:0}); g.count++; g.balance+=r.balance; });
-    return Object.values(m).sort((a,b)=>a.balance-b.balance);
-  };
-  const cat=groupBy('category'), dept=groupBy('department');
-  table('smartCatTable',[{key:'name',label:'Category',l:true},{key:'count',label:'Consumers'},{key:'balance',label:'Negative balance'}],
-    cat.map(g=>({name:g.name,count:fmt(g.count),balance:money(g.balance)})),'smartCatTable',cat);
-  table('smartDeptTable',[{key:'name',label:'Department',l:true},{key:'count',label:'Consumers'},{key:'balance',label:'Negative balance'}],
-    dept.map(g=>({name:g.name,count:fmt(g.count),balance:money(g.balance)})),'smartDeptTable',dept);
-  $('#smartHint').textContent=fmt(filtered.length)+' consumer(s) · '+money(filtered.reduce((s,r)=>s+r.balance,0))+' negative balance';
-  const sorters={
-    balance:(a,b)=>a.balance-b.balance,
-    'balance-desc':(a,b)=>b.balance-a.balance,
-    months:(a,b)=>(b.months==null?9999:b.months)-(a.months==null?9999:a.months),
-    consumer:(a,b)=>String(a.consumer).localeCompare(String(b.consumer))
-  };
-  const sorted=filtered.slice().sort(sorters[S.smartSort]||sorters.balance);
-  const cols=[
-    {key:'esd',label:'ESD',l:true},{key:'consumer',label:'Consumer No',l:true},{key:'name',label:'Consumer Name',l:true},
-    {key:'category',label:'Category',l:true},{key:'department',label:'Department',l:true},
-    {key:'last',label:'Last Recharge',l:true},{key:'monthsText',label:'Months not recharged'},
-    {key:'balanceText',label:'Current Balance'}
-  ];
-  $('#smartDetailCount').textContent=fmt(sorted.length)+' row(s)';
-  if(!window.SMART_READY){
-    TABLES.smartDetailTable={cols,rows:[],viewRows:[],limit:25};
-    renderTable('smartDetailTable');
-    const hint=document.getElementById('smartDetailHint');
-    if(hint) hint.innerHTML='Negative balance detail ready ('+sorted.length.toLocaleString('en-IN')+' records). Press <b>Load / Compute Data</b> to show the table.';
-  } else {
-    const rows=sorted.map(r=>({...r,monthsText:r.months==null?'Never':fmt(r.months),balanceText:money(r.balance)}));
-    table('smartDetailTable',cols,rows,'smartDetailTable',sorted);
-  }
+function groupBalance(rows, field){
+  const m={};
+  rows.forEach(r=>{ const k=r[field]||'UNASSIGNED'; const g=m[k]||(m[k]={name:k,count:0,balance:0}); g.count++; g.balance+=r.balance; });
+  return Object.values(m).sort((a,b)=>a.balance-b.balance);
 }
-
 const rendered={};
 function pendingPasswordOk(){
   try{ return sessionStorage.getItem("edPendingOk")==="1"; }catch(e){ return false; }
@@ -2558,7 +2517,84 @@ function unlockPendingData(){
     const pi=$("#pendingPassword"); if(pi) pi.value="";
   }
   const x=$("#pendingExportXls"); if(x) x.style.display="";
+  showDataOnly('pendingDataWrap');
   renderPendingData();
+}
+function showDataOnly(id){
+  ['pendingDataWrap','smartDataWrap','jjmDataWrap'].forEach(w=>{
+    const el=document.getElementById(w);
+    if(el) el.style.setProperty("display", w===id?"block":"none","important");
+  });
+}
+function dataPasswordGate(){
+  if(pendingPasswordOk()) return true;
+  const pw=String(($("#pendingPassword")||{}).value||"").trim();
+  if(pw!=="CHED"){ setPendingStatus("Wrong password.", true); return false; }
+  try{ sessionStorage.setItem("edPendingOk","1"); }catch(e){}
+  const pi=$("#pendingPassword"); if(pi) pi.value="";
+  return true;
+}
+function processSmartData(){
+  if(!dataPasswordGate()) return;
+  const all=smartRecords();
+  orderedEsds(DATA.esds).forEach(e=>{
+    const records=all.filter(r=>r.esd===e);
+    const cat=groupBalance(records,'category'), dept=groupBalance(records,'department');
+    table('dataSmartCatTable-'+e,[{key:'name',label:'Category',l:true},{key:'count',label:'Consumers'},{key:'balance',label:'Negative balance'}],
+      cat.map(g=>({name:g.name,count:fmt(g.count),balance:money(g.balance)})),'dataSmartCatTable-'+e,cat);
+    table('dataSmartDeptTable-'+e,[{key:'name',label:'Department',l:true},{key:'count',label:'Consumers'},{key:'balance',label:'Negative balance'}],
+      dept.map(g=>({name:g.name,count:fmt(g.count),balance:money(g.balance)})),'dataSmartDeptTable-'+e,dept);
+  });
+  const total=all.reduce((s,r)=>s+r.balance,0);
+  const hint=$('#dataSmartHint');
+  if(hint) hint.textContent=all.length
+    ? fmt(all.length)+' consumer(s) · '+money(total)+' negative balance'
+    : 'No Smart Meter data in this payload · press ↻ Refresh first';
+  showDataOnly('smartDataWrap');
+  setPendingStatus("Smart meter negative balance loaded.");
+}
+function jjmColumns(){
+  const base=((DATA&&DATA.jjm&&DATA.jjm.cols)||[]).slice();
+  if(base.length && !base.includes('Payment Age')) base.push('Payment Age');
+  return base;
+}
+function jjmPaymentAge(r){
+  const paid=r['Last Payment Date']||'';
+  if(!paid) return '—';
+  const months=elapsedMonths(paid, (DATA&&DATA.as_on_date)||'');
+  if(months==null||months<0) return '—';
+  return months+' month'+(months===1?'':'s');
+}
+function renderJjmTable(){
+  const rows=((DATA&&DATA.jjm&&DATA.jjm.rows)||[]).slice();
+  const cols=jjmColumns();
+  const sel=selectedValues('jjmCols',cols);
+  const show=cols.filter(c=>sel.includes(c));
+  const view=rows.map(r=>{
+    const o={};
+    show.forEach(c=>{ o[c]= c==='Payment Age' ? jjmPaymentAge(r) : (r[c]==null?'':String(r[c])); });
+    return o;
+  });
+  const leftCols=['ESD','Consumer No','Consumer Name','Category','Feeder Name','Connection Status','Meter Status','Payment Age'];
+  const colDefs=show.map(c=>({key:c,label:c,l:leftCols.includes(c)}));
+  orderedEsds(DATA.esds).forEach(e=>{
+    const part=view.filter(o=>String(o.ESD||'')===e);
+    table('jjmTable-'+e, colDefs, part, 'jjmTable-'+e, part);
+  });
+  const hint=$('#jjmHint');
+  if(hint) hint.textContent=fmt(rows.length)+' JJM consumer(s) matched from '+fmt((DATA.jjm&&DATA.jjm.consumers)||0)+
+    ' consumer number(s) · '+show.length+' of '+cols.length+' column(s) shown';
+}
+function processJjmData(){
+  if(!dataPasswordGate()) return;
+  const cols=jjmColumns();
+  if(!cols.length){ setPendingStatus("No JJM data in this payload · press ↻ Refresh first.", true); return; }
+  selectedValues('jjmCols', cols);
+  fillCheckDropdown('ddJjmColsPanel', cols, S.jjmCols, v=>v);
+  ddButtonLabel('ddJjmColsBtn','Columns', S.jjmCols, cols, v=>v);
+  renderJjmTable();
+  showDataOnly('jjmDataWrap');
+  setPendingStatus("JJM data loaded for the selected columns.");
 }
 function xmlEsc(v){
   return String(v==null?'':v).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
@@ -2628,16 +2664,28 @@ function exportPendingXls(){
   setPendingStatus("Exported "+made.map(f=>f.name+" ("+f.count+" records, "+f.tabs+" status tabs + ALL STATUS)").join("; ")+".");
 }
 
+function fmtDay(iso){
+  const d=new Date(iso);
+  if(isNaN(d.getTime())) return 'unknown';
+  return d.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});
+}
+function showLastUpdate(tab){
+  const el=document.getElementById('tabUpdated-'+tab);
+  if(!el) return;
+  const lu=(DATA&&DATA.last_updates)||{};
+  const iso=lu[tab]||(DATA&&DATA.generated_at);
+  el.textContent='Last update: '+fmtDay(iso);
+}
 function renderTab(tab){
   if(!DATA) return;
   if(tab==='daily') renderDaily();
   else if(tab==='revenue') renderRevenue();
   else if(tab==='billing') renderBilling();
   else if(tab==='outstanding') renderOutstanding();
-  else if(tab==='smart') renderSmart();
   else if(tab==='data') renderPendingData();
   else if(tab==='drives') renderDrives();
   rendered[tab]=true;
+  showLastUpdate(tab);
 }
 function invalidate(){ Object.keys(rendered).forEach(k=>delete rendered[k]); }
 function renderAll(){ renderTab(S.tab); }
@@ -2667,8 +2715,6 @@ function bind(){
   $('#outAgeSort').addEventListener('change',e=>{S.outAgeSort=e.target.value;renderOutstanding();});
   $('#outAgeSearch').addEventListener('input',e=>{S.outAgeSearch=e.target.value;renderOutstanding();});
   $('#outAgeMinAmount').addEventListener('input',e=>{S.outAgeMinAmount=e.target.value;renderOutstanding();});
-  $('#smartSort').addEventListener('change',e=>{S.smartSort=e.target.value;renderSmart();});
-  $('#smartSearch').addEventListener('input',e=>{S.smartSearch=e.target.value;renderSmart();});
   const runLoadBtn=async(btnId,barWrapId,barId,pctId,flagName,renderFn)=>{
     const btn=document.getElementById(btnId);
     const wrap=document.getElementById(barWrapId);
@@ -2695,15 +2741,14 @@ function bind(){
 
   const outLoadBtn=document.getElementById('outLoadBtn');
   if(outLoadBtn) outLoadBtn.onclick=()=>runLoadBtn('outLoadBtn','outLoadBarWrap','outLoadBar','outLoadPct','OUT_AGE_READY',renderOutstanding);
-  const smartLoadBtn=document.getElementById('smartLoadBtn');
-  if(smartLoadBtn) smartLoadBtn.onclick=()=>runLoadBtn('smartLoadBtn','smartLoadBarWrap','smartLoadBar','smartLoadPct','SMART_READY',renderSmart);
   const billIssueLoadBtn=document.getElementById('billIssueLoadBtn');
   if(billIssueLoadBtn) billIssueLoadBtn.onclick=()=>runLoadBtn('billIssueLoadBtn','billIssueLoadBarWrap','billIssueLoadBar','billIssueLoadPct','BILL_ISSUE_READY',renderBilling);
 
   const pendingBtn=$('#pendingDataBtn');
   if(pendingBtn) pendingBtn.onclick=unlockPendingData;
-  const pendingPw=$('#pendingPassword');
-  if(pendingPw) pendingPw.addEventListener('keydown',e=>{ if(e.key==='Enter') unlockPendingData(); });
+  const smartDataBtn=$('#smartDataBtn'); if(smartDataBtn) smartDataBtn.onclick=processSmartData;
+  const jjmDataBtn=$('#jjmDataBtn'); if(jjmDataBtn) jjmDataBtn.onclick=processJjmData;
+  const jjmReloadBtn=$('#jjmReloadBtn'); if(jjmReloadBtn) jjmReloadBtn.onclick=renderJjmTable;
   const pendingX=$('#pendingExportXls');
   if(pendingX) pendingX.onclick=exportPendingXls;
 
@@ -2729,10 +2774,10 @@ function bind(){
     feeder:'outFeeders',connection:'outConnections',meter:'outMeters',billissue:'billIssueSel',
     billesd:'billIssueEsds',billcategory:'billIssueCats',billstatus:'billIssueStatuses',
     billmeter:'billIssueMeters',revquarter:'revQuarters',dailydate:'dailyDates',nlecdate:'nlecDates',
-    smartmonths:'smartMonths'}[dd]);
+    jjmcols:'jjmCols'}[dd]);
   const renderForDropdown = dd => {
+    if(dd==='jjmcols'){ const cols=jjmColumns(); ddButtonLabel('ddJjmColsBtn','Columns',S.jjmCols||cols,cols,v=>v); return; }
     if(dd==='dailydate'||dd==='nlecdate') return renderDaily();
-    if(dd==='smartmonths') return renderSmart();
     if(['billissue','billesd','billcategory','billstatus','billmeter'].includes(dd)) return renderBilling();
     if(dd==='revquarter') return renderRevenue();
     return renderOutstanding();
@@ -2937,9 +2982,9 @@ bind();
 applyAdmin();
 applyView();
 restoreUiState();
-setTab(['daily','revenue','billing','outstanding','smart','data','drives'].includes(location.hash.slice(1))
+setTab(['daily','revenue','billing','outstanding','data','drives'].includes(location.hash.slice(1))
   ? location.hash.slice(1)
-  : (['daily','revenue','billing','outstanding','smart','data','drives'].includes(S.tab)?S.tab:'daily'));
+  : (['daily','revenue','billing','outstanding','data','drives'].includes(S.tab)?S.tab:'daily'));
 load().catch(e=>{
   $('#syncTime').textContent='Data unavailable'; $('#statusText').textContent='OFFLINE';
   $('#statusDot').classList.add('warn'); console.error(e);
