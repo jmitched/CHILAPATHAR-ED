@@ -1088,7 +1088,8 @@ function saveUiState(){
       periodTouched:S.periodTouched,
       billIssueSearch:S.billIssueSearch,
       billHighSearchChilapathar:S.billHighSearchChilapathar,
-      billHighSearchJonai:S.billHighSearchJonai
+      billHighSearchJonai:S.billHighSearchJonai,
+      jjmCols:S.jjmCols
     }));
   }catch(e){}
 }
@@ -1098,7 +1099,7 @@ function restoreUiState(){
     if(!saved||typeof saved!=='object') return;
     ['tab','revEsd','revYear','revMonth','billEsd','billYear','billMonth',
      'outEsd','outYear','outMonth','billIssueSearch','billHighSearchChilapathar',
-     'billHighSearchJonai'].forEach(k=>{
+     'billHighSearchJonai','jjmCols'].forEach(k=>{
       if(saved[k]!==undefined && saved[k]!==null) S[k]=saved[k];
     });
     if(saved.periodTouched && typeof saved.periodTouched==='object'){
@@ -1642,8 +1643,11 @@ function xlsDownload(fileName, sheets){
 
 function exportTable(key){
   const t=TABLES[key]; if(!t) return;
-  const headers=t.cols.map(c=>c.label);
-  const rows=t.rows.map(r=>t.cols.map(c=>r[c.key]==null?'':r[c.key]));
+  // Tables may export a wider data set than the one displayed.
+  const cols=t.exportCols||t.cols;
+  const data=t.exportRows||t.rows;
+  const headers=cols.map(c=>c.label);
+  const rows=data.map(r=>cols.map(c=>r[c.key]==null?'':r[c.key]));
   xlsDownload(key+'.xls', xlsSheetXml(key, headers, rows));
 }
 function renderSources(){
@@ -2578,8 +2582,19 @@ function renderJjmTable(){
   const leftCols=['ESD','Consumer No','Consumer Name','Category','Feeder Name','Connection Status','Meter Status','Payment Age'];
   const colDefs=show.map(c=>({key:c,label:c,l:leftCols.includes(c)}));
   orderedEsds(DATA.esds).forEach(e=>{
+    const esdRows=rows.filter(r=>String(r.ESD||'')===e);
     const part=view.filter(o=>String(o.ESD||'')===e);
     table('jjmTable-'+e, colDefs, part, 'jjmTable-'+e, part);
+    // Export always carries every column, independent of the display selection.
+    const t=TABLES['jjmTable-'+e];
+    if(t){
+      t.exportCols=cols.map(c=>({key:c,label:c}));
+      t.exportRows=esdRows.map(r=>{
+        const o={};
+        cols.forEach(c=>{ o[c]= c==='Payment Age' ? jjmPaymentAge(r) : (r[c]==null?'':String(r[c])); });
+        return o;
+      });
+    }
   });
   const hint=$('#jjmHint');
   if(hint) hint.textContent=fmt(rows.length)+' JJM consumer(s) matched from '+fmt((DATA.jjm&&DATA.jjm.consumers)||0)+
