@@ -2597,8 +2597,8 @@ function renderJjmTable(){
     }
   });
   const hint=$('#jjmHint');
-  if(hint) hint.textContent=fmt(rows.length)+' JJM consumer(s) matched from '+fmt((DATA.jjm&&DATA.jjm.consumers)||0)+
-    ' consumer number(s) · '+show.length+' of '+cols.length+' column(s) shown';
+  if(hint) hint.textContent=fmt(rows.length)+' JJM consumer(s) · '+fmt((DATA.jjm&&DATA.jjm.matched)||0)+
+    ' with billing data · '+show.length+' of '+cols.length+' column(s) shown';
 }
 function processJjmData(){
   if(!dataPasswordGate()) return;

@@ -477,21 +477,27 @@ def discover_jjm():
     return out
 
 
-def parse_jjm_consumers(local):
-    """Consumer numbers (digits only) from a JJM consumer list."""
-    rows = workbook_rows(local, 20)
+def parse_jjm_file(local, name):
+    """Every consumer row from a JJM consumer list, as header -> value dicts."""
+    rows = workbook_rows(local, 40)
     if not rows:
         return []
-    col = {clean(h).lower(): i for i, h in enumerate(rows[0])}
+    headers = [clean(h) for h in rows[0]]
+    col = {h.lower(): i for i, h in enumerate(headers) if h}
     idx = col.get("consumer no")
     if idx is None:
         return []
+    esd = esd_from_text(name) or ""
     out = []
     for row in rows[1:]:
         value = clean(row[idx]) if idx < len(row) else ""
-        digits = re.sub(r"\D", "", value)
-        if digits:
-            out.append(digits)
+        if not re.sub(r"\D", "", value):
+            continue
+        rec = {"ESD": esd, "JJM File": name}
+        for h, i in col.items():
+            if i < len(row):
+                rec[headers[i]] = clean(row[i])
+        out.append(rec)
     return out
 
 
@@ -1681,10 +1687,15 @@ def build_data(force=False):
                 smart_rows[row[0]].append(row[1:])
     smart_categories = smart_category_map()
 
-    jjm_ids = set()
+    jjm_records = {}
     for file_id, name in jjm_entries:
         local = acquire(file_id, name, "jjm", meta, force)
-        jjm_ids.update(parsed_result(file_id, meta, "jjm", name, lambda: parse_jjm_consumers(local)))
+        for rec in parsed_result(file_id, meta, "jjm", name + "|full-rows",
+                                 lambda: parse_jjm_file(local, name)):
+            digits = re.sub(r"\D", "", rec.get("Consumer No", ""))
+            if digits:
+                jjm_records[digits] = rec
+    jjm_ids = set(jjm_records)
     jjm_sig = hashlib.md5(",".join(sorted(jjm_ids)).encode()).hexdigest() if jjm_ids else ""
 
     rev_metrics = {e: {} for e in ESDS}
@@ -1726,10 +1737,24 @@ def build_data(force=False):
         if parsed:
             outstanding[esd] = parsed
             for rec in parsed.get("jjm_rows") or []:
-                jjm_by_consumer[rec.get("Consumer No", "")] = rec
+                jjm_by_consumer[re.sub(r"\D", "", rec.get("Consumer No", ""))] = rec
             sources.append({"kind": f"Outstanding · {esd.title()}", "name": name, "id": file_id})
-    jjm_rows = list(jjm_by_consumer.values())
-    jjm_cols = ["ESD"]
+    matched = 0
+    for digits, rec in jjm_records.items():
+        extra = jjm_by_consumer.get(digits)
+        rec["Billing Data"] = "Yes" if extra else "No"
+        if not extra:
+            continue
+        matched += 1
+        for k, v in extra.items():
+            if k == "ESD" or not str(v).strip():
+                continue
+            if k not in rec or not str(rec[k]).strip():
+                rec[k] = v
+    esd_order = {e: i for i, e in enumerate(ESDS)}
+    jjm_rows = sorted(jjm_records.values(),
+                      key=lambda r: (esd_order.get(r.get("ESD", ""), 99), r.get("Consumer No", "")))
+    jjm_cols = ["ESD", "JJM File"]
     for rec in jjm_rows:
         for k in rec:
             if k not in jjm_cols:
@@ -1787,7 +1812,7 @@ def build_data(force=False):
         "pending_service": pending_service,
         "rev_metrics": rev_metrics,
         "last_updates": last_updates,
-        "jjm": {"cols": jjm_cols, "rows": jjm_rows, "consumers": len(jjm_ids)},
+        "jjm": {"cols": jjm_cols, "rows": jjm_rows, "consumers": len(jjm_ids), "matched": matched},
         "smart_meter": {
             "as_on": today.isoformat(),
             "cols": ["consumer", "name", "category_code", "department", "balance", "last_recharge"],
