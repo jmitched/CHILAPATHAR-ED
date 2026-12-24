@@ -861,7 +861,7 @@ body.mobile-view .rev-panes{grid-template-columns:1fr;gap:10px}
               <button class="export" id="jjmExportFourTabsBtn" type="button">Export 4 Tabs XLSX</button>
             </div>
           </div>
-          <div class="hint margin">Export options: CHILAPATHAR &amp; JONAI tabs (1st bordered segment POST PAID, 2nd PREPAID) + professional SUMMARY tab; or 4 separate tabs (CHILAPATHAR POSTPAID, CHILAPATHAR PREPAID, JONAI POSTPAID, JONAI PREPAID). SUMMARY excludes source names and folder IDs.</div>
+          <div class="hint margin">Export options: CHILAPATHAR &amp; JONAI tabs (1st bordered segment POST PAID, 2nd PREPAID) + SUMMARY tab; or 4 tabs (CHILAPATHAR POSTPAID, CHILAPATHAR PREPAID, JONAI POSTPAID, JONAI PREPAID) + SUMMARY tab. SUMMARY has ESD-wise and segment-wise counts only (no DATA SOURCES &amp; RULE, source names or folder IDs).</div>
           <div class="hint margin" id="jjmHint"></div>
           <div class="rev-panes">
             <div class="rev-pane">
@@ -2676,33 +2676,41 @@ function jjmExportSheet(rows, cols){
   return xlsSheetXml('JJM', headers, body);
 }
 function jjmExportSheetXml(esd, onlySeg){
-  // One ESD tab: two stacked bordered segments (1st POST PAID, 2nd PREPAID),
-  // or a single segment block when onlySeg is supplied (4-tab export).
-  const allCols=jjmAllColumns();
-  const headers=['SL No'].concat(allCols);
-  const lastCol=_xlsxCol(headers.length);
+  // Each block/tab uses ONLY its own source's columns:
+  // POST PAID -> billingPaymentStatus columns; PREPAID -> prepaid consumer list columns.
   const esdRows=seg=>jjmSegmentRows(seg).filter(r=>String(r.ESD||'')===esd);
   const blocks=[];
   if(!onlySeg || onlySeg==='POST PAID')
-    blocks.push({title:esd+' ESD — POST PAID ('+fmt(esdRows('POST PAID').length)+' consumers)',style:3,rows:esdRows('POST PAID')});
+    blocks.push({title:esd+' ESD — POST PAID ('+fmt(esdRows('POST PAID').length)+' consumers)',
+      style:3,rows:esdRows('POST PAID'),cols:jjmSegmentColumns('POST PAID')});
   if(!onlySeg || onlySeg==='PREPAID')
-    blocks.push({title:esd+' ESD — PREPAID ('+fmt(esdRows('PREPAID').length)+' consumers)',style:4,rows:esdRows('PREPAID')});
+    blocks.push({title:esd+' ESD — PREPAID ('+fmt(esdRows('PREPAID').length)+' consumers)',
+      style:4,rows:esdRows('PREPAID'),cols:jjmSegmentColumns('PREPAID')});
   if(!onlySeg){
     const other=esdRows('NOT FOUND');
-    if(other.length) blocks.push({title:esd+' ESD — NOT FOUND ('+fmt(other.length)+' consumers)',style:3,rows:other});
+    if(other.length) blocks.push({title:esd+' ESD — NOT FOUND ('+fmt(other.length)+' consumers)',
+      style:3,rows:other,cols:jjmSegmentColumns('NOT FOUND')});
   }
-  const widths=headers.map((h,i)=>{
-    let w=String(h).length;
-    blocks.forEach(b=>b.rows.slice(0,400).forEach(r=>{
-      const v=String(jjmCell(r,allCols[i-1]||'')); if(v.length>w) w=v.length;
-    }));
+  const maxCols=Math.max.apply(null,blocks.map(b=>1+b.cols.length));
+  const lastCol=_xlsxCol(maxCols);
+  const widths=Array.from({length:maxCols},(_,i)=>{
+    let w=9;
+    blocks.forEach(b=>{
+      const c=b.cols[i-1];
+      if(c) w=Math.max(w,String(c).length+2);
+      b.rows.slice(0,400).forEach(r=>{
+        const v=String(jjmCell(r,c||'')); if(v.length>w) w=v.length;
+      });
+    });
     return Math.max(9,Math.min(44,w+2));
   });
-  const cols='<cols>'+headers.map((_,i)=>`<col min="${i+1}" max="${i+1}" width="${widths[i]}" bestFit="1" customWidth="1"/>`).join('')+'</cols>';
+  const cols='<cols>'+widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" bestFit="1" customWidth="1"/>`).join('')+'</cols>';
   let rowNum=1; const xmlRows=[]; const merges=[];
   blocks.forEach(b=>{
+    const headers=['SL No'].concat(b.cols);
+    const blockLast=_xlsxCol(headers.length);
     const titleRow=rowNum++;
-    merges.push('A'+titleRow+':'+lastCol+titleRow);
+    merges.push('A'+titleRow+':'+blockLast+titleRow);
     xmlRows.push(`<row r="${titleRow}" ht="24" customHeight="1"><c r="A${titleRow}" t="inlineStr" s="${b.style}"><is><t>${_xlsxEsc(b.title)}</t></is></c></row>`);
     const hdrRow=rowNum++;
     xmlRows.push('<row r="'+hdrRow+'" ht="24" customHeight="1">'+headers.map((h,i)=>
@@ -2711,7 +2719,7 @@ function jjmExportSheetXml(esd, onlySeg){
       const rn=rowNum++;
       xmlRows.push('<row r="'+rn+'">'+
         `<c r="A${rn}" s="2"><v>${idx+1}</v></c>`+
-        allCols.map((c,ci)=>`<c r="${_xlsxCol(ci+2)}${rn}" t="inlineStr" s="2"><is><t>${_xlsxEsc(jjmCell(r,c))}</t></is></c>`).join('')+
+        b.cols.map((c,ci)=>`<c r="${_xlsxCol(ci+2)}${rn}" t="inlineStr" s="2"><is><t>${_xlsxEsc(jjmCell(r,c))}</t></is></c>`).join('')+
         '</row>');
     });
     rowNum++;
@@ -2797,6 +2805,7 @@ function exportJjmFourTabs(){
     sheets.push({name:e+' POSTPAID',xml:jjmExportSheetXml(e,'POST PAID')});
     sheets.push({name:e+' PREPAID',xml:jjmExportSheetXml(e,'PREPAID')});
   });
+  sheets.push({name:'SUMMARY',xml:jjmSummarySheetXml()});
   xlsDownload('JJM_4_TABS.xlsx', sheets);
   setPendingStatus('Exported '+sheets.map(s=>s.name).join(', ')+' as separate bordered tabs.');
 }
