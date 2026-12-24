@@ -820,6 +820,7 @@ body.mobile-view .rev-panes{grid-template-columns:1fr;gap:10px}
           <button class="export" id="pendingDataBtn" type="button"><b>1</b> PENDING SERVICE CONNECTION <span class="arrow">----------&gt;&gt;</span> PROCESS</button>
           <button class="export" id="smartDataBtn" type="button"><b>2.</b> SMART METER NEGATIVE BALANCE <span class="arrow">-------&gt;&gt;</span> PROCESS</button>
           <button class="export" id="jjmDataBtn" type="button"><b>3.</b> JJM DATA <span class="arrow">-----------------------------&gt;&gt;</span> PROCESS</button>
+          <button class="export" id="erpDataBtn" type="button"><b>4.</b> ERP <span class="arrow">-------------------------------&gt;&gt;</span> PROCESS</button>
         </div>
         <div class="hint" id="pendingStatus">Enter the password, then press a PROCESS button.</div>
       </div>
@@ -907,6 +908,63 @@ body.mobile-view .rev-panes{grid-template-columns:1fr;gap:10px}
               <div><h3 class="out-h3">Chilapathar ESD</h3><div id="jjmNotFoundTable-CHILAPATHAR"></div></div>
               <div><h3 class="out-h3">Jonai ESD</h3><div id="jjmNotFoundTable-JONAI"></div></div>
             </div>
+          </div>
+        </div>
+      </div>
+      <div id="erpDataWrap" style="display:none">
+        <div class="section">
+          <div class="section-head">
+            <h2>ERP</h2>
+            <div class="filters">
+              <button class="export" id="erpPrBtn" type="button">A. ALL PR</button>
+              <button class="export" id="erpPoBtn" type="button">B. ALL PO</button>
+              <button class="export" id="erpStoreBtn" type="button">C. STORE DATA</button>
+            </div>
+          </div>
+          <div class="hint margin">Storage Location: CPED = CHILAPATHAR ED · CLSD = CHILAPATHAR ESD · JNSD = JONAI ESD &nbsp;|&nbsp; Acct Assignment Cat.: A = ASSET · K = COST CENTER · D = SERVICE</div>
+        </div>
+        <div id="erpPrWrap" style="display:none">
+          <div class="section">
+            <div class="section-head">
+              <h2>A. ALL PR <span class="hint" id="erpPrCount"></span></h2>
+              <div class="filters"><button class="export" id="erpPrExportBtn" type="button">Export XLSX</button></div>
+            </div>
+            <div class="section" id="erpPrSummaryWrap">
+              <div class="section-head"><h2>SUMMARY · NUMBER OF MATERIALS FOR EACH LOCATION</h2></div>
+              <div id="erpPrSummaryTable"></div>
+            </div>
+            <div id="erpPrTable"></div>
+          </div>
+        </div>
+        <div id="erpPoWrap" style="display:none">
+          <div class="section">
+            <div class="section-head">
+              <h2>B. ALL PO <span class="hint" id="erpPoCount"></span></h2>
+              <div class="filters"><button class="export" id="erpPoExportBtn" type="button">Export XLSX</button></div>
+            </div>
+            <div id="erpPoTable"></div>
+          </div>
+        </div>
+        <div id="erpStoreWrap" style="display:none">
+          <div class="section">
+            <div class="section-head">
+              <h2>C. STORE DATA</h2>
+              <div class="filters" id="erpStoreOptions"></div>
+            </div>
+            <div class="section-head">
+              <h2 id="erpStoreTitle"></h2>
+              <div class="filters">
+                <div class="dropdown">
+                  <button type="button" class="dd-btn" id="ddErpStoreColsBtn" data-dd-toggle>Columns · all</button>
+                  <div class="dd-panel" data-dd="erpstorecols" id="ddErpStoreColsPanel"></div>
+                </div>
+                <button class="export" id="erpStoreResetBtn" type="button">Reset Selection</button>
+                <button class="export" id="erpStoreReloadBtn" type="button">↻ Reload</button>
+                <button class="export" id="erpStoreExportBtn" type="button">Export XLSX</button>
+              </div>
+            </div>
+            <div class="hint margin" id="erpStoreHint"></div>
+            <div id="erpStoreTable"></div>
           </div>
         </div>
       </div>
@@ -1112,7 +1170,7 @@ let DATA = null;
 const S = {tab:'daily',admin:storedAdmin,dailyDates:null,nlecDates:null,
   revEsd:'BOTH',revYear:'',revMonth:'',revQuarters:null,billEsd:'BOTH',billYear:'',billMonth:'',billIssueSel:null,billIssueSearch:'',billHighSearchChilapathar:'',billHighSearchJonai:'',
   billIssueEsds:null,billIssueCats:null,billIssueStatuses:null,billIssueMeters:null,
-  jjmPostCols:null,jjmPreCols:null,
+  jjmPostCols:null,jjmPreCols:null,erpStoreSel:null,erpStoreName:'',erpSub:'pr',
   outEsd:'BOTH',outYear:'',outMonth:'',outAgeSearch:'',outAgeMinAmount:'',outAgeSort:'months',
   outAgeMonths:null,outAgeCats:null,outAgeEsds:null,outFeeders:null,outConnections:null,outMeters:null,
   periodTouched:{daily:false,rev:false,bill:false,out:false}};
@@ -1129,7 +1187,8 @@ function saveUiState(){
       billIssueSearch:S.billIssueSearch,
       billHighSearchChilapathar:S.billHighSearchChilapathar,
       billHighSearchJonai:S.billHighSearchJonai,
-      jjmPostCols:S.jjmPostCols, jjmPreCols:S.jjmPreCols
+      jjmPostCols:S.jjmPostCols, jjmPreCols:S.jjmPreCols,
+      erpStoreSel:S.erpStoreSel, erpStoreName:S.erpStoreName, erpSub:S.erpSub
     }));
   }catch(e){}
 }
@@ -1139,7 +1198,8 @@ function restoreUiState(){
     if(!saved||typeof saved!=='object') return;
     ['tab','revEsd','revYear','revMonth','billEsd','billYear','billMonth',
      'outEsd','outYear','outMonth','billIssueSearch','billHighSearchChilapathar',
-     'billHighSearchJonai','jjmPostCols','jjmPreCols'].forEach(k=>{
+     'billHighSearchJonai','jjmPostCols','jjmPreCols',
+     'erpStoreSel','erpStoreName','erpSub'].forEach(k=>{
       if(saved[k]!==undefined && saved[k]!==null) S[k]=saved[k];
     });
     if(saved.periodTouched && typeof saved.periodTouched==='object'){
@@ -2574,7 +2634,7 @@ function unlockPendingData(){
   renderPendingData();
 }
 function showDataOnly(id){
-  ['pendingDataWrap','smartDataWrap','jjmDataWrap'].forEach(w=>{
+  ['pendingDataWrap','smartDataWrap','jjmDataWrap','erpDataWrap'].forEach(w=>{
     const el=document.getElementById(w);
     if(el) el.style.setProperty("display", w===id?"block":"none","important");
   });
@@ -2842,6 +2902,117 @@ function processJjmData(){
   showDataOnly('jjmDataWrap');
   setPendingStatus("JJM data loaded · POST PAID and PREPAID segments.");
 }
+function erpData(){ return (DATA && DATA.erp) || {}; }
+function erpStoreNames(){ return Object.keys(erpData().stores||{}); }
+function erpStoreCols(name){
+  const s=((erpData().stores||{})[name]||{});
+  return (s.cols||[]).slice();
+}
+function erpSelectedCols(name){
+  const all=erpStoreCols(name), saved=S.erpStoreSel||{};
+  let v=saved[name];
+  if(!Array.isArray(v)) v=all.slice();
+  const kept=v.filter(c=>all.includes(c));
+  saved[name]=kept;
+  return kept;
+}
+function erpExportSheet(name, cols, rows){
+  const headers=['SL No'].concat(cols);
+  const body=rows.map((r,i)=>[i+1].concat(cols.map(c=>r[c]==null?'':r[c])));
+  return xlsSheetXml(name, headers, body);
+}
+function renderErpPr(){
+  const pr=erpData().pr||{};
+  const cols=pr.cols||[];
+  const rows=pr.rows||[];
+  const setTxt=(id,txt)=>{ const el=$(id); if(el) el.textContent=txt; };
+  setTxt('#erpPrCount','· '+fmt(rows.length)+' item(s)');
+  const sum=(pr.summary||{}).locations||[];
+  const sumRows=sum.map(l=>({'Storage Location':l.location,'Code':l.code||'—',
+    'Number of Materials':fmt(l.materials),'Number of Items':fmt(l.items)}));
+  const sumCols=['Storage Location','Code','Number of Materials','Number of Items'];
+  table('erpPrSummaryTable',sumCols.map(c=>({key:c,label:c,l:true})),sumRows,'erpPrSummaryTable',sumRows);
+  const colDefs=cols.map(c=>({key:c,label:c,l:true}));
+  table('erpPrTable',colDefs,rows,'erpPrTable',rows);
+}
+function renderErpPo(){
+  const po=erpData().po||{};
+  const cols=po.cols||[], rows=po.rows||[];
+  const el=$('#erpPoCount'); if(el) el.textContent='· '+fmt(rows.length)+' item(s)';
+  const colDefs=cols.map(c=>({key:c,label:c,l:true}));
+  table('erpPoTable',colDefs,rows,'erpPoTable',rows);
+}
+function renderErpStore(){
+  const names=erpStoreNames();
+  const opts=$('#erpStoreOptions');
+  if(opts){
+    opts.innerHTML=names.map(n=>`<button type="button" class="export${S.erpStoreName===n?' active':''}" data-erp-store="${esc(n)}">${esc(n)}</button>`).join('');
+    $$('[data-erp-store]').forEach(b=>b.onclick=()=>{
+      S.erpStoreName=b.dataset.erpStore; saveUiState(); renderErpStore();
+    });
+  }
+  const name=names.includes(S.erpStoreName) ? S.erpStoreName : names[0];
+  S.erpStoreName=name||'';
+  const all=erpStoreCols(name);
+  const sel=erpSelectedCols(name);
+  const rows=((erpData().stores||{})[name]||{}).rows||[];
+  const colDefs=sel.map(c=>({key:c,label:c,l:['Material','Material Description','Storage Location'].includes(c)}));
+  const view=rows.map(r=>{ const o={}; sel.forEach(c=>{ o[c]=r[c]==null?'':r[c]; }); return o; });
+  table('erpStoreTable',colDefs,view,'erpStoreTable',rows);
+  const t=TABLES['erpStoreTable'];
+  if(t){
+    t.exportCols=all.map(c=>({key:c,label:c}));
+    t.exportRows=rows;
+  }
+  fillCheckDropdown('ddErpStoreColsPanel',all,sel,v=>v);
+  ddButtonLabel('ddErpStoreColsBtn','Columns',sel,all,v=>v);
+  const title=$('#erpStoreTitle'); if(title) title.textContent=name?'MATERIALWISE STOCK · '+name:'STORE DATA';
+  const hint=$('#erpStoreHint');
+  if(hint) hint.textContent=fmt(rows.length)+' material(s) · '+fmt(sel.length)+' of '+fmt(all.length)+' columns displayed';
+}
+function erpShowSub(sub){
+  S.erpSub=sub;
+  const prWrap=$('#erpPrWrap'), poWrap=$('#erpPoWrap'), stWrap=$('#erpStoreWrap');
+  if(prWrap) prWrap.style.display=sub==='pr'?'block':'none';
+  if(poWrap) poWrap.style.display=sub==='po'?'block':'none';
+  if(stWrap) stWrap.style.display=sub==='store'?'block':'none';
+  const btn=(id,active)=>{ const b=$(id); if(b) b.classList.toggle('active',active); };
+  btn('#erpPrBtn',sub==='pr'); btn('#erpPoBtn',sub==='po'); btn('#erpStoreBtn',sub==='store');
+  if(sub==='pr') renderErpPr();
+  else if(sub==='po') renderErpPo();
+  else if(sub==='store') renderErpStore();
+}
+function processErpData(){
+  if(!dataPasswordGate()) return;
+  showDataOnly('erpDataWrap');
+  erpShowSub(S.erpSub||'pr');
+  setPendingStatus('ERP data loaded · ALL PR, ALL PO, STORE DATA.');
+}
+function exportErpPr(){
+  const pr=erpData().pr||{}, cols=pr.cols||[], rows=pr.rows||[];
+  if(!rows.length){ setPendingStatus('No ALL PR rows to export.', true); return; }
+  const sum=(pr.summary||{}).locations||[];
+  const sumCols=['Storage Location','Code','Number of Materials','Number of Items'];
+  const sumRows=sum.map(l=>[l.location,l.code||'—',l.materials,l.items]);
+  xlsDownload('ERP_ALL_PR.xlsx',[
+    erpExportSheet('ALL PR',cols,rows),
+    xlsSheetXml('SUMMARY',sumCols,sumRows)
+  ]);
+  setPendingStatus('Exported '+fmt(rows.length)+' ALL PR item(s) + SUMMARY.');
+}
+function exportErpPo(){
+  const po=erpData().po||{}, cols=po.cols||[], rows=po.rows||[];
+  if(!rows.length){ setPendingStatus('No ALL PO rows to export.', true); return; }
+  xlsDownload('ERP_ALL_PO.xlsx',[erpExportSheet('ALL PO',cols,rows)]);
+  setPendingStatus('Exported '+fmt(rows.length)+' ALL PO item(s).');
+}
+function exportErpStore(){
+  const name=S.erpStoreName||erpStoreNames()[0]||'STORE';
+  const all=erpStoreCols(name), rows=((erpData().stores||{})[name]||{}).rows||[];
+  if(!rows.length){ setPendingStatus('No store rows to export.', true); return; }
+  xlsDownload('ERP_'+name.replace(/[^A-Z0-9]+/gi,'_')+'.xlsx',[erpExportSheet(name,all,rows)]);
+  setPendingStatus('Exported '+fmt(rows.length)+' material(s) from '+name+'.');
+}
 function xmlEsc(v){
   return String(v==null?'':v).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 }
@@ -2994,6 +3165,19 @@ function bind(){
   if(pendingBtn) pendingBtn.onclick=unlockPendingData;
   const smartDataBtn=$('#smartDataBtn'); if(smartDataBtn) smartDataBtn.onclick=processSmartData;
   const jjmDataBtn=$('#jjmDataBtn'); if(jjmDataBtn) jjmDataBtn.onclick=processJjmData;
+  const erpDataBtn=$('#erpDataBtn'); if(erpDataBtn) erpDataBtn.onclick=processErpData;
+  const erpPrBtn=$('#erpPrBtn'); if(erpPrBtn) erpPrBtn.onclick=()=>erpShowSub('pr');
+  const erpPoBtn=$('#erpPoBtn'); if(erpPoBtn) erpPoBtn.onclick=()=>erpShowSub('po');
+  const erpStoreBtn=$('#erpStoreBtn'); if(erpStoreBtn) erpStoreBtn.onclick=()=>erpShowSub('store');
+  const erpPrExport=$('#erpPrExportBtn'); if(erpPrExport) erpPrExport.onclick=exportErpPr;
+  const erpPoExport=$('#erpPoExportBtn'); if(erpPoExport) erpPoExport.onclick=exportErpPo;
+  const erpStoreExport=$('#erpStoreExportBtn'); if(erpStoreExport) erpStoreExport.onclick=exportErpStore;
+  const erpStoreReset=$('#erpStoreResetBtn'); if(erpStoreReset) erpStoreReset.onclick=()=>{
+    S.erpStoreSel=Object.assign({},S.erpStoreSel||{});
+    S.erpStoreSel[S.erpStoreName]=erpStoreCols(S.erpStoreName);
+    saveUiState(); renderErpStore();
+  };
+  const erpStoreReload=$('#erpStoreReloadBtn'); if(erpStoreReload) erpStoreReload.onclick=renderErpStore;
   const jjmPostReload=$('#jjmPostReloadBtn'); if(jjmPostReload) jjmPostReload.onclick=renderJjmTable;
   const jjmPreReload=$('#jjmPreReloadBtn'); if(jjmPreReload) jjmPreReload.onclick=renderJjmTable;
   const jjmPostReset=$('#jjmPostResetBtn'); if(jjmPostReset) jjmPostReset.onclick=()=>resetJjmSelection('POST PAID');
@@ -3030,8 +3214,9 @@ function bind(){
     feeder:'outFeeders',connection:'outConnections',meter:'outMeters',billissue:'billIssueSel',
     billesd:'billIssueEsds',billcategory:'billIssueCats',billstatus:'billIssueStatuses',
     billmeter:'billIssueMeters',revquarter:'revQuarters',dailydate:'dailyDates',nlecdate:'nlecDates',
-    jjmpostcols:'jjmPostCols',jjmprecols:'jjmPreCols'}[dd]);
+    jjmpostcols:'jjmPostCols',jjmprecols:'jjmPreCols',erpstorecols:'erpStoreSel'}[dd]);
   const renderForDropdown = dd => {
+    if(dd==='erpstorecols'){ saveUiState(); renderErpStore(); return; }
     if(dd==='jjmpostcols'||dd==='jjmprecols'){ renderJjmTable(); return; }
     if(dd==='dailydate'||dd==='nlecdate') return renderDaily();
     if(['billissue','billesd','billcategory','billstatus','billmeter'].includes(dd)) return renderBilling();
@@ -3042,9 +3227,14 @@ function bind(){
     p.onclick=e=>e.stopPropagation();
     p.addEventListener('change',e=>{
       if(!e.target.matches('input[type=checkbox]')) return;
-      const key=ddStateKey(p.dataset.dd);
-      if(!key) return;
-      const val=e.target.value;
+       const key=ddStateKey(p.dataset.dd);
+       if(!key) return;
+       if(p.dataset.dd==='erpstorecols'){
+         S[key]=Object.assign({},S[key]||{});
+         S[key][S.erpStoreName]=$$('#'+p.id+' input[type=checkbox]').filter(x=>x.checked).map(x=>x.value);
+         saveUiState(); renderErpStore(); return;
+       }
+       const val=e.target.value;
       const vals=S[key]||[];
       S[key]=e.target.checked ? vals.concat(vals.includes(val)?[]:[val]) : vals.filter(x=>x!==val);
       saveUiState();
@@ -3056,7 +3246,12 @@ function bind(){
       const key=ddStateKey(p.dataset.dd);
       if(!key) return;
       const vals=$$('#'+p.id+' input[type=checkbox]').map(x=>x.value);
-      S[key]=b.hasAttribute('data-dd-all') ? vals : [];
+      if(p.dataset.dd==='erpstorecols'){
+        S[key]=Object.assign({},S[key]||{});
+        S[key][S.erpStoreName]=b.hasAttribute('data-dd-all') ? vals : [];
+      } else {
+        S[key]=b.hasAttribute('data-dd-all') ? vals : [];
+      }
       saveUiState();
       renderForDropdown(p.dataset.dd);
     });

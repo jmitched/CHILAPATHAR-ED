@@ -68,6 +68,20 @@ F_REV_COLLECTION = "1sn93Mz5EuPKuOI1OVSb8IbsrBoiWf8ki"    # Collection efficienc
 F_SMART = "1XW8tUc76UDKh7xcNbHUh6RkrerWZsM_U"             # Smart meter negative balance consumer lists
 F_JJM = "1bIQJxLwGQEPJq_30Z3vy0vXKmmhCBLAI"                # JJM consumer lists (CHESD / JESD)
 F_PREPAID = "1u668H7QZqlyNmyx_3vEKG-VTU0PlLsTj"            # Prepaid consumer lists (CHESD / JESD)
+ERP_PR_SHEET = "16zGe17KJJVJEsJa9W-rcEBDtxHvxIouP"       # ERP ALL PR public sheet
+ERP_PR_GID = "2084248634"
+ERP_PO_SHEET = "1PkZktO4svi_VVKQLT69Nz1HUOByEF9td"       # ERP ALL PO public sheet
+ERP_PO_GID = "192853680"
+F_STORE = "1f7Ao071Hd2t79bg16eesoX7i5yoywoDw"            # ERP store stock files
+ERP_LOC_MAP = {"CPED": "CHILAPATHAR ED", "CLSD": "CHILAPATHAR ESD", "JNSD": "JONAI ESD"}
+ERP_ACCT_MAP = {"A": "ASSET", "K": "COST CENTER", "D": "SERVICE"}
+ERP_PR_COLS = ["PURCHASE REQUISITION NUMBER", "Deletion Indicator", "Item Category",
+               "Acct Assignment Cat.", "MATERIAL NO", "DESCRIPTION",
+               "Quantity requested", "Storage Location"]
+ERP_PO_COLS = ["PO NUMBER", "SUPPLIER", "MATERIAL CODE", "DESCRIPTION",
+               "Deletion Indicator", "Item Category", "Acct Assignment Cat.",
+               "Storage Location", "Order Quantity", "Order Unit",
+               "Still to be invoiced (qty)", "Still to be invoiced (val.)"]
 SMART_CAT_SHEET = "1z6xOs18ocpN_jdWw7ToZ43dqc4Jqdrdz"     # APDCL consumer categories and codes
 SMART_CAT_GID = "1094177101"
 SMART_CAT_PATH = os.path.join(CACHE, "smart_categories.json")
@@ -543,6 +557,161 @@ def parse_outstanding_rows(local, name, esd):
     return out
 
 
+def parse_erp_pr(local):
+    """Parse the ERP ALL PR sheet into item rows with forward-filled PR numbers."""
+    with open(local, encoding="utf-8-sig", newline="") as f:
+        rows = list(csv.reader(f))
+    if not rows:
+        return {"cols": ERP_PR_COLS, "rows": [], "summary": {"locations": [], "total_materials": 0, "total_items": 0}}
+    hdr = [clean(h) for h in rows[0]]
+    idx = {h: i for i, h in enumerate(hdr) if h}
+
+    def get(r, col):
+        i = idx.get(col)
+        return clean(r[i]) if i is not None and i < len(r) else ""
+
+    out = []
+    current_pr = ""
+    for r in rows[1:]:
+        first = get(r, "Item of requisition")
+        m = re.search(r"Purchase Requisition\s+(\d+)", first, re.I)
+        if m:
+            current_pr = m.group(1)
+            continue
+        if not any(clean(c) for c in r):
+            continue
+        if not (get(r, "Processing status") or get(r, "Item Category") or
+                get(r, "Material") or get(r, "Short Text")):
+            continue
+        acct = get(r, "Acct Assignment Cat.")
+        loc = get(r, "Storage Location")
+        out.append({
+            "PURCHASE REQUISITION NUMBER": current_pr,
+            "Deletion Indicator": get(r, "Deletion Indicator"),
+            "Item Category": get(r, "Item Category"),
+            "Acct Assignment Cat.": ERP_ACCT_MAP.get(acct.upper(), acct),
+            "MATERIAL NO": get(r, "Material"),
+            "DESCRIPTION": get(r, "Short Text"),
+            "Quantity requested": get(r, "Quantity requested"),
+            "Storage Location": ERP_LOC_MAP.get(loc.upper(), loc),
+        })
+    locs = []
+    for code, label in ERP_LOC_MAP.items():
+        items = [r for r in out if r["Storage Location"] == label]
+        locs.append({"code": code, "location": label,
+                     "materials": sum(1 for r in items if r["MATERIAL NO"]),
+                     "items": len(items)})
+    unassigned = [r for r in out if r["Storage Location"] not in ERP_LOC_MAP.values()]
+    if unassigned:
+        locs.append({"code": "", "location": "OTHER / UNASSIGNED",
+                     "materials": sum(1 for r in unassigned if r["MATERIAL NO"]),
+                     "items": len(unassigned)})
+    summary = {"locations": locs,
+               "total_materials": sum(1 for r in out if r["MATERIAL NO"]),
+               "total_items": len(out)}
+    return {"cols": ERP_PR_COLS, "rows": out, "summary": summary}
+
+
+def parse_erp_po(local):
+    """Parse the ERP ALL PO sheet into item rows with mapped codes."""
+    with open(local, encoding="utf-8-sig", newline="") as f:
+        rows = list(csv.reader(f))
+    if not rows:
+        return {"cols": ERP_PO_COLS, "rows": []}
+    hdr = [clean(h) for h in rows[0]]
+    idx = {h: i for i, h in enumerate(hdr) if h}
+
+    def get(r, col):
+        i = idx.get(col)
+        return clean(r[i]) if i is not None and i < len(r) else ""
+
+    out = []
+    for r in rows[1:]:
+        item = get(r, "Item")
+        if not re.fullmatch(r"\d+", item):
+            continue
+        acct = get(r, "Acct Assignment Cat.")
+        loc = get(r, "Storage Location")
+        out.append({
+            "PO NUMBER": get(r, "Purchasing Document"),
+            "SUPPLIER": get(r, "Supplier/Supplying Plant"),
+            "MATERIAL CODE": get(r, "Material"),
+            "DESCRIPTION": get(r, "Short Text"),
+            "Deletion Indicator": get(r, "Deletion Indicator"),
+            "Item Category": get(r, "Item Category"),
+            "Acct Assignment Cat.": ERP_ACCT_MAP.get(acct.upper(), acct),
+            "Storage Location": ERP_LOC_MAP.get(loc.upper(), loc),
+            "Order Quantity": get(r, "Order Quantity"),
+            "Order Unit": get(r, "Order Unit"),
+            "Still to be invoiced (qty)": get(r, "Still to be invoiced (qty)"),
+            "Still to be invoiced (val.)": get(r, "Still to be invoiced (val.)"),
+        })
+    return {"cols": ERP_PO_COLS, "rows": out}
+
+
+def parse_store_file(local, name):
+    """Material-wise store stock with mapped storage location names."""
+    rows = workbook_rows(local, 60)
+    if not rows:
+        return {"cols": [], "rows": []}
+    raw_headers = [clean(h) for h in rows[0]]
+    while raw_headers and not raw_headers[-1]:
+        raw_headers.pop()
+    seen, cols = set(), []
+    for i, h in enumerate(raw_headers):
+        label = h or f"Column {i + 1}"
+        unique = label
+        n = 2
+        while unique in seen:
+            unique = f"{label} ({n})"
+            n += 1
+        seen.add(unique)
+        cols.append((i, unique))
+    out = []
+    for r in rows[1:]:
+        rec = {}
+        for i, label in cols:
+            v = clean(r[i]) if i < len(r) else ""
+            if label == "Storage Location":
+                v = ERP_LOC_MAP.get(v.upper(), v)
+            rec[label] = v
+        if any(rec.values()):
+            out.append(rec)
+    return {"cols": [label for _, label in cols], "rows": out}
+
+
+def build_erp(meta, force, sources):
+    """Fetch and parse ALL PR, ALL PO and the three store stock workbooks."""
+    pr_url = f"https://docs.google.com/spreadsheets/d/{ERP_PR_SHEET}/export?format=csv&gid={ERP_PR_GID}"
+    po_url = f"https://docs.google.com/spreadsheets/d/{ERP_PO_SHEET}/export?format=csv&gid={ERP_PO_GID}"
+    pr_local = acquire_public_csv("erp-pr", pr_url, "ERP ALL PR", meta, force)
+    po_local = acquire_public_csv("erp-po", po_url, "ERP ALL PO", meta, force)
+    pr = parsed_result("erp-pr", meta, "erp-pr", pr_url, lambda: parse_erp_pr(pr_local))
+    po = parsed_result("erp-po", meta, "erp-po", po_url, lambda: parse_erp_po(po_local))
+    sources.append({"kind": "ERP ALL PR", "name": "Purchase Requisition", "id": ERP_PR_SHEET})
+    sources.append({"kind": "ERP ALL PO", "name": "Purchase Order", "id": ERP_PO_SHEET})
+    stores = {}
+    try:
+        entries = list_folder(F_STORE)
+    except Exception as exc:
+        print(f"[{datetime.now():%H:%M:%S}] ERP store folder unavailable: {exc}", file=sys.stderr)
+        entries = []
+    for entry in entries:
+        name = clean(entry["name"])
+        if not name.lower().endswith((".xlsx", ".xls", ".csv")):
+            continue
+        label = re.sub(r"\.(xlsx|xls|csv)$", "", name, flags=re.I).strip()
+        try:
+            local = acquire(entry["id"], name, "erp-store", meta, force)
+            stores[label] = parsed_result(entry["id"], meta, "erp-store", name,
+                                          lambda p=local, n=name: parse_store_file(p, n))
+            sources.append({"kind": f"ERP Store · {label}", "name": name, "id": entry["id"]})
+        except Exception as exc:
+            print(f"[{datetime.now():%H:%M:%S}] ERP store {name} unavailable: {exc}", file=sys.stderr)
+    return {"pr": pr, "po": po, "stores": stores,
+            "loc_map": ERP_LOC_MAP, "acct_map": ERP_ACCT_MAP}
+
+
 def daily_sources():
     """Discover dated CSVs in the year / month / day folder tree.
 
@@ -691,7 +860,7 @@ TAB_SOURCE_KINDS = {
     "billing": ("billing",),
     "outstanding": ("outstanding",),
     "smart": ("smart",),
-    "data": ("pending", "jjm", "prepaid", "smart"),
+    "data": ("pending", "jjm", "prepaid", "smart", "erp-pr", "erp-po", "erp-store"),
 }
 
 
@@ -867,6 +1036,31 @@ def acquire_sheet(tab, key, meta, force=False):
         f.write(data)
     os.replace(tmp, local)
     meta[key] = {"token": token, "name": f"Sheet tab: {tab}", "kind": "sheet",
+                 "size": len(data), "fetched": datetime.now(timezone.utc).isoformat()}
+    return local
+
+
+def acquire_public_csv(key, url, name, meta, force=False):
+    """Download a public Google Sheet as CSV, reusing it while unchanged."""
+    local = os.path.join(FILES_DIR, f"{key}.csv")
+    cached = meta.get(key, {})
+    if not force:
+        try:
+            h = urlopen(url, method="HEAD", timeout=40)
+            head = f"{h.headers.get('Content-Length')}|{h.headers.get('Last-Modified') or h.headers.get('ETag')}"
+            h.close()
+            if head not in ("|None", "None|None") and head == cached.get("token") and os.path.exists(local):
+                return local
+        except Exception:
+            pass
+    with urlopen(url, timeout=90) as r:
+        data = r.read()
+    token = f"{len(data)}|{r.headers.get('Last-Modified') or r.headers.get('ETag')}"
+    tmp = local + ".part"
+    with open(tmp, "wb") as f:
+        f.write(data)
+    os.replace(tmp, local)
+    meta[key] = {"token": token, "name": name, "kind": key,
                  "size": len(data), "fetched": datetime.now(timezone.utc).isoformat()}
     return local
 
@@ -1885,6 +2079,7 @@ def build_data(force=False):
             "categories": smart_categories,
             "source_folder_id": F_SMART,
         },
+        "erp": build_erp(meta, force, sources),
         "antitheft_arrear": (parse_antitheft_arrear() if True else {"months":[]}),
     }
     with open(DATA_PATH, "w", encoding="utf-8") as f:
