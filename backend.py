@@ -1787,6 +1787,7 @@ def build_data(force=False):
         esd = esd_from_text(name) or ""
         sources.append({"kind": f"Prepaid consumer list · {esd.title()}" if esd else "Prepaid consumer list",
                         "name": name, "id": file_id})
+    jjm_skip_cols = ("Consumer No", "ESD", "Source File", "Sl. No")
     postpaid = prepaid = not_found = 0
     for digits, rec in jjm_records.items():
         extra = post_by_consumer.get(digits)
@@ -1794,13 +1795,13 @@ def build_data(force=False):
             rec["Segment"] = "POST PAID"
             postpaid += 1
             for k, v in extra.items():
-                if k not in ("Consumer No", "ESD"):
+                if k not in jjm_skip_cols:
                     rec[k] = v
         elif digits in prepaid_by_consumer:
             rec["Segment"] = "PREPAID"
             prepaid += 1
             for k, v in prepaid_by_consumer[digits].items():
-                if k not in ("Consumer No", "ESD"):
+                if k not in jjm_skip_cols:
                     rec[k] = v
         else:
             rec["Segment"] = "NOT FOUND"
@@ -1808,15 +1809,18 @@ def build_data(force=False):
     esd_order = {e: i for i, e in enumerate(ESDS)}
     jjm_rows = sorted(jjm_records.values(),
                       key=lambda r: (esd_order.get(r.get("ESD", ""), 99), r.get("Consumer No", "")))
-    jjm_cols = ["ESD", "Consumer No", "Segment"]
+    jjm_hidden = ("ESD", "Consumer No", "Segment", "Source File", "Sl. No")
+    jjm_cols = ["ESD", "Consumer No"]
     for rec in jjm_rows:
         for k in rec:
-            if k not in jjm_cols:
+            if k not in jjm_hidden and k not in jjm_cols:
                 jjm_cols.append(k)
-    jjm_post_cols = list(dict.fromkeys(["ESD", "Consumer No", "Segment"] +
-        [k for rec in jjm_rows if rec.get("Segment") == "POST PAID" for k in rec]))
-    jjm_pre_cols = list(dict.fromkeys(["ESD", "Consumer No", "Segment"] +
-        [k for rec in jjm_rows if rec.get("Segment") == "PREPAID" for k in rec]))
+    jjm_post_cols = list(dict.fromkeys(["ESD", "Consumer No"] +
+        [k for rec in jjm_rows if rec.get("Segment") == "POST PAID" for k in rec
+         if k not in jjm_hidden]))
+    jjm_pre_cols = list(dict.fromkeys(["ESD", "Consumer No"] +
+        [k for rec in jjm_rows if rec.get("Segment") == "PREPAID" for k in rec
+         if k not in jjm_hidden]))
 
     pending_service = {}
     for file_id, name, esd in found.get("pending", []):
