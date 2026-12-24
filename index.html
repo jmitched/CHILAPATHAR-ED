@@ -855,9 +855,12 @@ body.mobile-view .rev-panes{grid-template-columns:1fr;gap:10px}
           <div class="section-head">
             <h2>JJM DATA</h2>
             <div class="filters">
-              <button class="export" id="jjmExportAllBtn" type="button">Export ALL XLSX</button>
+              <button class="export" id="jjmExportChilapatharBtn" type="button">Export Chilapathar XLSX</button>
+              <button class="export" id="jjmExportJonaiBtn" type="button">Export Jonai XLSX</button>
+              <button class="export" id="jjmExportAllBtn" type="button">Export CHILAPATHAR &amp; JONAI XLSX</button>
             </div>
           </div>
+          <div class="hint margin">Export layout: CHILAPATHAR tab and JONAI tab (each with 1st bordered segment POST PAID, 2nd PREPAID) plus a professional SUMMARY tab of both ESDs.</div>
           <div class="hint margin" id="jjmHint"></div>
           <div class="rev-panes">
             <div class="rev-pane">
@@ -893,7 +896,7 @@ body.mobile-view .rev-panes{grid-template-columns:1fr;gap:10px}
               <h3 class="out-h3">Jonai ESD</h3><div id="jjmPreTable-JONAI"></div>
             </div>
           </div>
-          <div class="section" style="margin-top:16px">
+          <div class="section" id="jjmNotFoundWrap" style="margin-top:16px">
             <div class="section-head">
               <h2>OTHER JJM CONSUMERS <span class="hint" id="jjmNotFoundCount"></span></h2>
               <button class="export" id="jjmNotFoundExportBtn" type="button">Export XLSX</button>
@@ -1577,14 +1580,19 @@ function _xlsxSheetXml(name, headers, rows){
 function _xlsxStylesXml(){
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-  <fonts count="2">
+  <fonts count="4">
     <font><sz val="11"/><color theme="1"/><name val="Calibri"/><family val="2"/></font>
     <font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font>
+    <font><b/><sz val="14"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font>
+    <font><b/><sz val="11"/><color theme="1"/><name val="Calibri"/><family val="2"/></font>
   </fonts>
-  <fills count="3">
+  <fills count="6">
     <fill><patternFill patternType="none"/></fill>
     <fill><patternFill patternType="gray125"/></fill>
     <fill><patternFill patternType="solid"><fgColor rgb="FF163A5F"/><bgColor indexed="64"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF0F766E"/><bgColor indexed="64"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF1D4ED8"/><bgColor indexed="64"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFE8F1FA"/><bgColor indexed="64"/></patternFill></fill>
   </fills>
   <borders count="2">
     <border><left/><right/><top/><bottom/><diagonal/></border>
@@ -1597,10 +1605,14 @@ function _xlsxStylesXml(){
     </border>
   </borders>
   <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-  <cellXfs count="3">
+  <cellXfs count="7">
     <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
     <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
     <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="1" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="1" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="2" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="3" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>
   </cellXfs>
   <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
@@ -1608,7 +1620,7 @@ function _xlsxStylesXml(){
 function xlsxBuild(sheets){
   const safe=(sheets && sheets.length ? sheets : [{name:'Sheet1',headers:['No data'],rows:[]}]).map((s,i)=>({
     name:String(s.name||('Sheet'+(i+1))).replace(/[\[\]\*?\/\\:]/g,' ').slice(0,31) || ('Sheet'+(i+1)),
-    headers:s.headers||[], rows:s.rows||[]
+    headers:s.headers||[], rows:s.rows||[], xml:s.xml||''
   }));
   const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
@@ -1638,7 +1650,7 @@ function xlsxBuild(sheets){
     {name:'xl/_rels/workbook.xml.rels', data:wbRels},
     {name:'xl/styles.xml', data:_xlsxStylesXml()},
   ];
-  safe.forEach((s,i)=>files.push({name:`xl/worksheets/sheet${i+1}.xml`, data:_xlsxSheetXml(s.name, s.headers, s.rows)}));
+  safe.forEach((s,i)=>files.push({name:`xl/worksheets/sheet${i+1}.xml`, data:s.xml || _xlsxSheetXml(s.name, s.headers, s.rows)}));
   return _zipStore(files);
 }
 function xlsSheetXml(name, headers, rows){ return {__sheet:true, name, headers, rows}; }
@@ -2651,6 +2663,7 @@ function renderJjmTable(){
   setTxt('#jjmPostCount','· '+fmt(post.count)+' consumers');
   setTxt('#jjmPreCount','· '+fmt(pre.count)+' consumers');
   setTxt('#jjmNotFoundCount','· '+fmt(other.count)+' consumers');
+  const nfWrap=$('#jjmNotFoundWrap'); if(nfWrap) nfWrap.style.display=other.count ? '' : 'none';
   setTxt('#jjmHint',fmt(jjmRows().length)+' JJM consumer(s) · '+fmt(post.count)+' POST PAID · '+
     fmt(pre.count)+' PREPAID · '+fmt(other.count)+' not found');
   ddButtonLabel('ddJjmPostColsBtn','Columns',selectedValues('jjmPostCols',postCols),postCols,v=>v);
@@ -2661,10 +2674,128 @@ function jjmExportSheet(rows, cols){
   const body=rows.map((r,i)=>[i+1].concat(cols.map(c=>jjmCell(r,c))));
   return xlsSheetXml('JJM', headers, body);
 }
+function jjmExportSheetXml(esd){
+  // One ESD tab, two stacked bordered segments: 1st POST PAID, 2nd PREPAID.
+  const allCols=jjmAllColumns();
+  const headers=['SL No'].concat(allCols);
+  const lastCol=_xlsxCol(headers.length);
+  const esdRows=seg=>jjmSegmentRows(seg).filter(r=>String(r.ESD||'')===esd);
+  const blocks=[
+    {title:esd+' ESD — POST PAID ('+fmt(esdRows('POST PAID').length)+' consumers)',style:3,rows:esdRows('POST PAID')},
+    {title:esd+' ESD — PREPAID ('+fmt(esdRows('PREPAID').length)+' consumers)',style:4,rows:esdRows('PREPAID')}
+  ];
+  const other=esdRows('NOT FOUND');
+  if(other.length) blocks.push({title:esd+' ESD — NOT FOUND ('+fmt(other.length)+' consumers)',style:3,rows:other});
+  const widths=headers.map((h,i)=>{
+    let w=String(h).length;
+    blocks.forEach(b=>b.rows.slice(0,400).forEach(r=>{
+      const v=String(jjmCell(r,allCols[i-1]||'')); if(v.length>w) w=v.length;
+    }));
+    return Math.max(9,Math.min(44,w+2));
+  });
+  const cols='<cols>'+headers.map((_,i)=>`<col min="${i+1}" max="${i+1}" width="${widths[i]}" bestFit="1" customWidth="1"/>`).join('')+'</cols>';
+  let rowNum=1; const xmlRows=[]; const merges=[];
+  blocks.forEach(b=>{
+    const titleRow=rowNum++;
+    merges.push('A'+titleRow+':'+lastCol+titleRow);
+    xmlRows.push(`<row r="${titleRow}" ht="24" customHeight="1"><c r="A${titleRow}" t="inlineStr" s="${b.style}"><is><t>${_xlsxEsc(b.title)}</t></is></c></row>`);
+    const hdrRow=rowNum++;
+    xmlRows.push('<row r="'+hdrRow+'" ht="24" customHeight="1">'+headers.map((h,i)=>
+      `<c r="${_xlsxCol(i+1)}${hdrRow}" t="inlineStr" s="1"><is><t>${_xlsxEsc(h)}</t></is></c>`).join('')+'</row>');
+    b.rows.forEach((r,idx)=>{
+      const rn=rowNum++;
+      xmlRows.push('<row r="'+rn+'">'+
+        `<c r="A${rn}" s="2"><v>${idx+1}</v></c>`+
+        allCols.map((c,ci)=>`<c r="${_xlsxCol(ci+2)}${rn}" t="inlineStr" s="2"><is><t>${_xlsxEsc(jjmCell(r,c))}</t></is></c>`).join('')+
+        '</row>');
+    });
+    rowNum++;
+  });
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <dimension ref="A1:${lastCol}${rowNum}"/>
+  <sheetViews><sheetView workbookViewId="0"><pane ySplit="2" topLeftCell="A3" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
+  <sheetFormatPr defaultRowHeight="15"/>
+  ${cols}
+  <sheetData>${xmlRows.join('')}</sheetData>
+  <mergeCells count="${merges.length}">${merges.map(ref=>`<mergeCell ref="${ref}"/>`).join('')}</mergeCells>
+</worksheet>`;
+}
+function jjmSummarySheetXml(){
+  // Professional bordered summary of both ESDs, on its own tab.
+  const rows=jjmRows(), esds=orderedEsds(DATA.esds), total=rows.length;
+  const cnt=(e,seg)=>rows.filter(r=>String(r.ESD||'')===e && r.Segment===seg).length;
+  const segTotal=seg=>rows.filter(r=>r.Segment===seg).length;
+  const pct=(n,d)=>d ? (100*n/d).toFixed(1)+'%' : '0.0%';
+  const cell=(v,s)=>({v:v==null?'':String(v),s:s==null?2:s});
+  const num=(v,s)=>({v:Number(v)||0,s:s==null?2:s,num:true});
+  const spec=[];
+  const add=(cells,s,h,span)=>spec.push({cells:cells||[],s:s==null?2:s,h:h||19,span:span||0});
+  add([cell('APDCL CHILAPATHAR ED — JJM CONSUMER SUMMARY',5)],5,32,8);
+  add([cell('As on '+(DATA.as_on_date||'')+'  ·  Consumer No from JJM lists; details from billingPaymentStatus & prepaidConsumers',2)],2,20,8);
+  add([]);
+  add([cell('ESD-WISE SUMMARY',3)],3,24,8);
+  add(['ESD','JJM Consumers','POST PAID','PREPAID','NOT FOUND','POST PAID %','PREPAID %','With Details'].map(h=>cell(h,1)),1,26);
+  esds.forEach(e=>{
+    const p=cnt(e,'POST PAID'), q=cnt(e,'PREPAID'), n=cnt(e,'NOT FOUND'), t=p+q+n;
+    add([cell(e,6),num(t,6),num(p,6),num(q,6),num(n,6),cell(pct(p,t),6),cell(pct(q,t),6),num(p+q,6)],6,21);
+  });
+  const post=segTotal('POST PAID'), pre=segTotal('PREPAID'), nf=segTotal('NOT FOUND');
+  add([cell('TOTAL',6),num(total,6),num(post,6),num(pre,6),num(nf,6),cell(pct(post,total),6),cell(pct(pre,total),6),num(post+pre,6)],6,23);
+  add([]);
+  add([cell('SEGMENT-WISE BREAKDOWN',4)],4,24,8);
+  add(['Segment'].concat(esds,['Total','Share %','Source Folder']).map(h=>cell(h,1)),1,26);
+  [['POST PAID','billingPaymentStatus'],['PREPAID','prepaidConsumers']].forEach(([seg,src])=>{
+    add([cell(seg,6)].concat(esds.map(e=>num(cnt(e,seg),6)),[num(segTotal(seg),6),cell(pct(segTotal(seg),total),6),cell(src,6)]),6,21);
+  });
+  add([cell('TOTAL',6)].concat(esds.map(e=>num(cnt(e,'POST PAID')+cnt(e,'PREPAID')+cnt(e,'NOT FOUND'),6)),
+    [num(total,6),cell('100.0%',6),cell('JJM lists',6)]),6,23);
+  add([]);
+  add([cell('DATA SOURCES & RULE',3)],3,24,8);
+  add(['Field','Source Folder ID','Files'].map(h=>cell(h,1)),1,24);
+  add([cell('Consumer No'),cell('JJM lists · 1bIQJxLwGQEPJq_30Z3vy0vXKmmhCBLAI'),cell('JJM CHESD / JJM JESD')],2,20);
+  add([cell('POST PAID'),cell('billingPaymentStatus · 1idS1fCbKUdd8AmimYT8F87y11ZoIHuQN'),cell('billingPaymentStatus-CHESD.xls / -JESD.xls')],2,20);
+  add([cell('PREPAID'),cell('prepaidConsumers · 1u668H7QZqlyNmyx_3vEKG-VTU0PlLsTj'),cell('prepaidConsumers-CHESD.xls / -JESD.xls')],2,20);
+  const colCount=8, lastCol=_xlsxCol(colCount);
+  const widths=Array.from({length:colCount},(_,i)=>{
+    let w=8;
+    spec.forEach(r=>{ if(r.cells[i]) w=Math.max(w,String(r.cells[i].v).length+2); });
+    return Math.min(62,Math.max(12,w));
+  });
+  const cols='<cols>'+widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" bestFit="1" customWidth="1"/>`).join('')+'</cols>';
+  const merges=[];
+  const xmlRows=spec.map((r,i)=>{
+    const rn=i+1;
+    if(r.span>1) merges.push(`A${rn}:${_xlsxCol(Math.min(r.span,colCount))}${rn}`);
+    const cells=r.cells.map((c,ci)=>{
+      const ref=_xlsxCol(ci+1)+rn;
+      return c.num ? `<c r="${ref}" s="${c.s}"><v>${c.v}</v></c>`
+        : `<c r="${ref}" t="inlineStr" s="${c.s}"><is><t>${_xlsxEsc(c.v)}</t></is></c>`;
+    }).join('');
+    return `<row r="${rn}" ht="${r.h}" customHeight="1">${cells}</row>`;
+  }).join('');
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <dimension ref="A1:${lastCol}${spec.length}"/>
+  <sheetViews><sheetView workbookViewId="0"><pane ySplit="3" topLeftCell="A4" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
+  <sheetFormatPr defaultRowHeight="18"/>
+  ${cols}
+  <sheetData>${xmlRows}</sheetData>
+  <mergeCells count="${merges.length}">${merges.map(ref=>`<mergeCell ref="${ref}"/>`).join('')}</mergeCells>
+</worksheet>`;
+}
+function exportJjmEsds(esds, fileName, withSummary){
+  const sheets=esds.map(e=>({name:e,xml:jjmExportSheetXml(e)}));
+  if(withSummary!==false) sheets.push({name:'SUMMARY',xml:jjmSummarySheetXml()});
+  xlsDownload(fileName, sheets);
+  setPendingStatus('Exported '+esds.join(' & ')+' JJM data'+(withSummary?' + SUMMARY':'')+
+    ' · 1st segment POST PAID, 2nd segment PREPAID.');
+}
 function exportJjm(segment){
   const rows=segment==='ALL' ? jjmRows() : jjmSegmentRows(segment);
   if(!rows.length){ setPendingStatus('No JJM rows to export.', true); return; }
-  const cols=segment==='ALL' ? jjmAllColumns() : jjmSegmentColumns(segment);
+  if(segment==='ALL'){ exportJjmEsds(orderedEsds(DATA.esds), 'JJM_CHILAPATHAR_JONAI.xlsx', true); return; }
+  const cols=jjmSegmentColumns(segment);
   const name=segment==='NOT FOUND' ? 'JJM_OTHER' : 'JJM_'+segment.replace(/[^A-Z0-9]+/gi,'_');
   xlsDownload(name+'.xlsx', [jjmExportSheet(rows, cols)]);
   setPendingStatus('Exported '+fmt(rows.length)+' '+segment+' JJM consumer(s) as one bordered sheet.');
@@ -2849,6 +2980,8 @@ function bind(){
   const jjmPreExport=$('#jjmPreExportBtn'); if(jjmPreExport) jjmPreExport.onclick=()=>exportJjm('PREPAID');
   const jjmNotFoundExport=$('#jjmNotFoundExportBtn'); if(jjmNotFoundExport) jjmNotFoundExport.onclick=()=>exportJjm('NOT FOUND');
   const jjmExportAll=$('#jjmExportAllBtn'); if(jjmExportAll) jjmExportAll.onclick=()=>exportJjm('ALL');
+  const jjmExportC=$('#jjmExportChilapatharBtn'); if(jjmExportC) jjmExportC.onclick=()=>exportJjmEsds(['CHILAPATHAR'],'JJM_CHILAPATHAR.xlsx');
+  const jjmExportJ=$('#jjmExportJonaiBtn'); if(jjmExportJ) jjmExportJ.onclick=()=>exportJjmEsds(['JONAI'],'JJM_JONAI.xlsx');
   const pendingX=$('#pendingExportXls');
   if(pendingX) pendingX.onclick=exportPendingXls;
 

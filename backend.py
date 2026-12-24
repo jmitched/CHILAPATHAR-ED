@@ -45,7 +45,7 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(BASE, "cache")
 FILES_DIR = os.path.join(CACHE, "files")
 PARSED_DIR = os.path.join(CACHE, "parsed")
-PARSER_VERSION = "3"
+PARSER_VERSION = "4"
 os.makedirs(FILES_DIR, exist_ok=True)
 os.makedirs(PARSED_DIR, exist_ok=True)
 META_PATH = os.path.join(CACHE, "meta.json")
@@ -930,7 +930,7 @@ def _xlsx_value(c, shared, date_styles):
     return int(number) if number.is_integer() else number
 
 
-def xlsx_stream_rows(local, max_col, hard_limit=40000):
+def xlsx_stream_rows(local, max_col, hard_limit=150000):
     """Stream the first sheet's XML instead of building openpyxl cell objects."""
     with zipfile.ZipFile(local) as z:
         shared = []
@@ -979,7 +979,7 @@ def xlsx_stream_rows(local, max_col, hard_limit=40000):
         return out
 
 
-def workbook_rows(local, max_col, hard_limit=40000):
+def workbook_rows(local, max_col, hard_limit=150000):
     """Read tabular source files used by billing/outstanding (xlsx/xls/csv)."""
     lower = str(local).lower()
     try:
