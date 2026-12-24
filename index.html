@@ -2608,18 +2608,22 @@ function processSmartData(){
 }
 function jjmRows(){ return ((DATA&&DATA.jjm&&DATA.jjm.rows)||[]).slice(); }
 function jjmSegmentRows(segment){ return jjmRows().filter(r=>r.Segment===segment); }
+const JJM_HIDDEN_COLS=['Segment','Source File','Sl. No'];
+function jjmCleanCols(cols){ return (cols||[]).filter(c=>!JJM_HIDDEN_COLS.includes(c)); }
 function jjmSegmentColumns(segment){
   if(segment==='NOT FOUND') return ['ESD','Consumer No'];
-  let base=((segment==='POST PAID' ? (DATA.jjm&&DATA.jjm.post_cols) : (DATA.jjm&&DATA.jjm.pre_cols))||[]).slice();
+  let base=jjmCleanCols(segment==='POST PAID' ? (DATA.jjm&&DATA.jjm.post_cols) : (DATA.jjm&&DATA.jjm.pre_cols));
   if(!base.length){
     base=['ESD','Consumer No'];
-    jjmSegmentRows(segment).forEach(r=>Object.keys(r).forEach(k=>{ if(!base.includes(k)) base.push(k); }));
+    jjmSegmentRows(segment).forEach(r=>Object.keys(r).forEach(k=>{
+      if(!base.includes(k) && !JJM_HIDDEN_COLS.includes(k)) base.push(k);
+    }));
   }
   if(base.includes('Last Payment Date') && !base.includes('Payment Age')) base.push('Payment Age');
   return base;
 }
 function jjmAllColumns(){
-  const base=((DATA&&DATA.jjm&&DATA.jjm.cols)||[]).slice();
+  const base=jjmCleanCols((DATA&&DATA.jjm&&DATA.jjm.cols)||[]);
   if(base.includes('Last Payment Date') && !base.includes('Payment Age')) base.push('Payment Age');
   return base;
 }
