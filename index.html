@@ -855,19 +855,54 @@ body.mobile-view .rev-panes{grid-template-columns:1fr;gap:10px}
           <div class="section-head">
             <h2>JJM DATA</h2>
             <div class="filters">
-              <div class="dropdown">
-                <button type="button" class="dd-btn" id="ddJjmColsBtn" data-dd-toggle>Columns · all</button>
-                <div class="dd-panel" data-dd="jjmcols" id="ddJjmColsPanel"></div>
-              </div>
-              <button class="export" id="jjmReloadBtn" type="button" title="Display the data with the selected columns">↻ Reload</button>
-              <button class="export" data-export="jjmTable-CHILAPATHAR">Export Chilapathar XLSX</button>
-              <button class="export" data-export="jjmTable-JONAI">Export Jonai XLSX</button>
+              <button class="export" id="jjmExportAllBtn" type="button">Export ALL XLSX</button>
             </div>
           </div>
           <div class="hint margin" id="jjmHint"></div>
           <div class="rev-panes">
-            <div><h3 class="out-h3">Chilapathar ESD</h3><div id="jjmTable-CHILAPATHAR"></div></div>
-            <div><h3 class="out-h3">Jonai ESD</h3><div id="jjmTable-JONAI"></div></div>
+            <div class="rev-pane">
+              <div class="section-head">
+                <h2>POST PAID <span class="hint" id="jjmPostCount"></span></h2>
+                <div class="filters">
+                  <div class="dropdown">
+                    <button type="button" class="dd-btn" id="ddJjmPostColsBtn" data-dd-toggle>Columns · all</button>
+                    <div class="dd-panel" data-dd="jjmpostcols" id="ddJjmPostColsPanel"></div>
+                  </div>
+                  <button class="export" id="jjmPostResetBtn" type="button">Reset Selection</button>
+                  <button class="export" id="jjmPostReloadBtn" type="button">↻ Reload</button>
+                  <button class="export" id="jjmPostExportBtn" type="button">Export XLSX</button>
+                </div>
+              </div>
+              <h3 class="out-h3">Chilapathar ESD</h3><div id="jjmPostTable-CHILAPATHAR"></div>
+              <h3 class="out-h3">Jonai ESD</h3><div id="jjmPostTable-JONAI"></div>
+            </div>
+            <div class="rev-pane">
+              <div class="section-head">
+                <h2>PREPAID <span class="hint" id="jjmPreCount"></span></h2>
+                <div class="filters">
+                  <div class="dropdown">
+                    <button type="button" class="dd-btn" id="ddJjmPreColsBtn" data-dd-toggle>Columns · all</button>
+                    <div class="dd-panel" data-dd="jjmprecols" id="ddJjmPreColsPanel"></div>
+                  </div>
+                  <button class="export" id="jjmPreResetBtn" type="button">Reset Selection</button>
+                  <button class="export" id="jjmPreReloadBtn" type="button">↻ Reload</button>
+                  <button class="export" id="jjmPreExportBtn" type="button">Export XLSX</button>
+                </div>
+              </div>
+              <h3 class="out-h3">Chilapathar ESD</h3><div id="jjmPreTable-CHILAPATHAR"></div>
+              <h3 class="out-h3">Jonai ESD</h3><div id="jjmPreTable-JONAI"></div>
+            </div>
+          </div>
+          <div class="section" style="margin-top:16px">
+            <div class="section-head">
+              <h2>OTHER JJM CONSUMERS <span class="hint" id="jjmNotFoundCount"></span></h2>
+              <button class="export" id="jjmNotFoundExportBtn" type="button">Export XLSX</button>
+            </div>
+            <div class="hint">JJM consumer numbers not found in billingPaymentStatus or the prepaid consumer lists. Included in Export ALL XLSX.</div>
+            <div class="rev-panes">
+              <div><h3 class="out-h3">Chilapathar ESD</h3><div id="jjmNotFoundTable-CHILAPATHAR"></div></div>
+              <div><h3 class="out-h3">Jonai ESD</h3><div id="jjmNotFoundTable-JONAI"></div></div>
+            </div>
           </div>
         </div>
       </div>
@@ -1064,7 +1099,8 @@ const FORMULA_ROWS = [
   {tab:'Outstanding',metric:'Payment Age',source:SRC_OUT,formula:'Label from No-payment months: ≥2, ≥3, ≥5, ≥6 or >12 months.'},
   {tab:'Outstanding',metric:'Connection / Meter',source:SRC_OUT,formula:'Source columns Connection Status and Meter Status.'},
   {tab:'Outstanding',metric:'Ageing amount floor / search / sort',source:SRC_OUT,formula:'Client-side filters on Outstanding amount, text search and ascending/descending amount sort.'},
-  {tab:'Outstanding',metric:'GHOST / DUMMY feeders',source:SRC_OUT,formula:'Feeders named GHOST or DUMMY are unchecked by default in the consumer table filter.'}
+  {tab:'Outstanding',metric:'GHOST / DUMMY feeders',source:SRC_OUT,formula:'Feeders named GHOST or DUMMY are unchecked by default in the consumer table filter.'},
+  {tab:'Data',metric:'JJM POST PAID / PREPAID',source:'JJM 1bIQJxLwGQEPJq_30Z3vy0vXKmmhCBLAI / billingPaymentStatus 1idS1fCbKUdd8AmimYT8F87y11ZoIHuQN / prepaidConsumers 1u668H7QZqlyNmyx_3vEKG-VTU0PlLsTj',formula:'Only Consumer No is taken from JJM lists. POST PAID when found in billingPaymentStatus; PREPAID when found in prepaidConsumers; NOT FOUND otherwise. Exports always carry all columns in a single bordered sheet.'}
 ];
 let storedAdmin = false;
 try { storedAdmin = sessionStorage.getItem('edAdmin') === '1'; } catch (e) {}
@@ -1072,7 +1108,7 @@ let DATA = null;
 const S = {tab:'daily',admin:storedAdmin,dailyDates:null,nlecDates:null,
   revEsd:'BOTH',revYear:'',revMonth:'',revQuarters:null,billEsd:'BOTH',billYear:'',billMonth:'',billIssueSel:null,billIssueSearch:'',billHighSearchChilapathar:'',billHighSearchJonai:'',
   billIssueEsds:null,billIssueCats:null,billIssueStatuses:null,billIssueMeters:null,
-  jjmCols:null,
+  jjmPostCols:null,jjmPreCols:null,
   outEsd:'BOTH',outYear:'',outMonth:'',outAgeSearch:'',outAgeMinAmount:'',outAgeSort:'months',
   outAgeMonths:null,outAgeCats:null,outAgeEsds:null,outFeeders:null,outConnections:null,outMeters:null,
   periodTouched:{daily:false,rev:false,bill:false,out:false}};
@@ -1089,7 +1125,7 @@ function saveUiState(){
       billIssueSearch:S.billIssueSearch,
       billHighSearchChilapathar:S.billHighSearchChilapathar,
       billHighSearchJonai:S.billHighSearchJonai,
-      jjmCols:S.jjmCols
+      jjmPostCols:S.jjmPostCols, jjmPreCols:S.jjmPreCols
     }));
   }catch(e){}
 }
@@ -1099,7 +1135,7 @@ function restoreUiState(){
     if(!saved||typeof saved!=='object') return;
     ['tab','revEsd','revYear','revMonth','billEsd','billYear','billMonth',
      'outEsd','outYear','outMonth','billIssueSearch','billHighSearchChilapathar',
-     'billHighSearchJonai','jjmCols'].forEach(k=>{
+     'billHighSearchJonai','jjmPostCols','jjmPreCols'].forEach(k=>{
       if(saved[k]!==undefined && saved[k]!==null) S[k]=saved[k];
     });
     if(saved.periodTouched && typeof saved.periodTouched==='object'){
@@ -2557,9 +2593,21 @@ function processSmartData(){
   showDataOnly('smartDataWrap');
   setPendingStatus("Smart meter negative balance loaded.");
 }
-function jjmColumns(){
+function jjmRows(){ return ((DATA&&DATA.jjm&&DATA.jjm.rows)||[]).slice(); }
+function jjmSegmentRows(segment){ return jjmRows().filter(r=>r.Segment===segment); }
+function jjmSegmentColumns(segment){
+  if(segment==='NOT FOUND') return ['ESD','Consumer No','Segment'];
+  let base=((segment==='POST PAID' ? (DATA.jjm&&DATA.jjm.post_cols) : (DATA.jjm&&DATA.jjm.pre_cols))||[]).slice();
+  if(!base.length){
+    base=['ESD','Consumer No','Segment'];
+    jjmSegmentRows(segment).forEach(r=>Object.keys(r).forEach(k=>{ if(!base.includes(k)) base.push(k); }));
+  }
+  if(base.includes('Last Payment Date') && !base.includes('Payment Age')) base.push('Payment Age');
+  return base;
+}
+function jjmAllColumns(){
   const base=((DATA&&DATA.jjm&&DATA.jjm.cols)||[]).slice();
-  if(base.length && !base.includes('Payment Age')) base.push('Payment Age');
+  if(base.includes('Last Payment Date') && !base.includes('Payment Age')) base.push('Payment Age');
   return base;
 }
 function jjmPaymentAge(r){
@@ -2569,47 +2617,77 @@ function jjmPaymentAge(r){
   if(months==null||months<0) return '—';
   return months+' month'+(months===1?'':'s');
 }
-function renderJjmTable(){
-  const rows=((DATA&&DATA.jjm&&DATA.jjm.rows)||[]).slice();
-  const cols=jjmColumns();
-  const sel=selectedValues('jjmCols',cols);
+function jjmCell(r,c){ return c==='Payment Age' ? jjmPaymentAge(r) : (r[c]==null?'':String(r[c])); }
+function renderJjmSegment(segment, prefix, stateKey, cols){
+  const rows=jjmSegmentRows(segment);
+  const sel=stateKey ? selectedValues(stateKey,cols) : cols;
   const show=cols.filter(c=>sel.includes(c));
-  const view=rows.map(r=>{
-    const o={};
-    show.forEach(c=>{ o[c]= c==='Payment Age' ? jjmPaymentAge(r) : (r[c]==null?'':String(r[c])); });
-    return o;
-  });
-  const leftCols=['ESD','Consumer No','Consumer Name','Category','Feeder Name','Connection Status','Meter Status','Payment Age'];
+  const leftCols=['ESD','Consumer No','Consumer Name','Category','Feeder Name','Connection Status',
+    'Meter Status','Payment Age','Connected Load(KW)','Consumer Address','Source File'];
   const colDefs=show.map(c=>({key:c,label:c,l:leftCols.includes(c)}));
   orderedEsds(DATA.esds).forEach(e=>{
-    const esdRows=rows.filter(r=>String(r.ESD||'')===e);
-    const part=view.filter(o=>String(o.ESD||'')===e);
-    table('jjmTable-'+e, colDefs, part, 'jjmTable-'+e, part);
-    // Export always carries every column, independent of the display selection.
-    const t=TABLES['jjmTable-'+e];
+    const view=rows.filter(r=>String(r.ESD||'')===e).map(r=>{
+      const o={}; show.forEach(c=>{ o[c]=jjmCell(r,c); }); return o;
+    });
+    table(prefix+'Table-'+e, colDefs, view, prefix+'Table-'+e, view);
+    // Export always carries every column for this segment, regardless of display selection.
+    const t=TABLES[prefix+'Table-'+e];
     if(t){
       t.exportCols=cols.map(c=>({key:c,label:c}));
-      t.exportRows=esdRows.map(r=>{
-        const o={};
-        cols.forEach(c=>{ o[c]= c==='Payment Age' ? jjmPaymentAge(r) : (r[c]==null?'':String(r[c])); });
-        return o;
+      t.exportRows=rows.filter(r=>String(r.ESD||'')===e).map(r=>{
+        const o={}; cols.forEach(c=>{ o[c]=jjmCell(r,c); }); return o;
       });
     }
   });
-  const hint=$('#jjmHint');
-  if(hint) hint.textContent=fmt(rows.length)+' JJM consumer(s) · '+fmt((DATA.jjm&&DATA.jjm.matched)||0)+
-    ' with billing data · '+show.length+' of '+cols.length+' column(s) shown';
+  return {count:rows.length, shown:show.length, total:cols.length};
+}
+function renderJjmTable(){
+  if(!DATA||!DATA.jjm) return;
+  const postCols=jjmSegmentColumns('POST PAID'), preCols=jjmSegmentColumns('PREPAID');
+  const post=renderJjmSegment('POST PAID','jjmPost','jjmPostCols',postCols);
+  const pre=renderJjmSegment('PREPAID','jjmPre','jjmPreCols',preCols);
+  const other=renderJjmSegment('NOT FOUND','jjmNotFound',null,['ESD','Consumer No','Segment']);
+  const setTxt=(id,txt)=>{ const el=$(id); if(el) el.textContent=txt; };
+  setTxt('#jjmPostCount','· '+fmt(post.count)+' consumers');
+  setTxt('#jjmPreCount','· '+fmt(pre.count)+' consumers');
+  setTxt('#jjmNotFoundCount','· '+fmt(other.count)+' consumers');
+  setTxt('#jjmHint',fmt(jjmRows().length)+' JJM consumer(s) · '+fmt(post.count)+' POST PAID · '+
+    fmt(pre.count)+' PREPAID · '+fmt(other.count)+' not found');
+  ddButtonLabel('ddJjmPostColsBtn','Columns',selectedValues('jjmPostCols',postCols),postCols,v=>v);
+  ddButtonLabel('ddJjmPreColsBtn','Columns',selectedValues('jjmPreCols',preCols),preCols,v=>v);
+}
+function jjmExportSheet(rows, cols){
+  const headers=['SL No'].concat(cols);
+  const body=rows.map((r,i)=>[i+1].concat(cols.map(c=>jjmCell(r,c))));
+  return xlsSheetXml('JJM', headers, body);
+}
+function exportJjm(segment){
+  const rows=segment==='ALL' ? jjmRows() : jjmSegmentRows(segment);
+  if(!rows.length){ setPendingStatus('No JJM rows to export.', true); return; }
+  const cols=segment==='ALL' ? jjmAllColumns() : jjmSegmentColumns(segment);
+  const name=segment==='NOT FOUND' ? 'JJM_OTHER' : 'JJM_'+segment.replace(/[^A-Z0-9]+/gi,'_');
+  xlsDownload(name+'.xlsx', [jjmExportSheet(rows, cols)]);
+  setPendingStatus('Exported '+fmt(rows.length)+' '+segment+' JJM consumer(s) as one bordered sheet.');
+}
+function resetJjmSelection(segment){
+  const cols=jjmSegmentColumns(segment);
+  const stateKey=segment==='POST PAID'?'jjmPostCols':'jjmPreCols';
+  S[stateKey]=cols.slice();
+  saveUiState();
+  fillCheckDropdown(stateKey==='jjmPostCols'?'ddJjmPostColsPanel':'ddJjmPreColsPanel',cols,S[stateKey],v=>v);
+  renderJjmTable();
 }
 function processJjmData(){
   if(!dataPasswordGate()) return;
-  const cols=jjmColumns();
-  if(!cols.length){ setPendingStatus("No JJM data in this payload · press ↻ Refresh first.", true); return; }
-  selectedValues('jjmCols', cols);
-  fillCheckDropdown('ddJjmColsPanel', cols, S.jjmCols, v=>v);
-  ddButtonLabel('ddJjmColsBtn','Columns', S.jjmCols, cols, v=>v);
+  const postCols=jjmSegmentColumns('POST PAID'), preCols=jjmSegmentColumns('PREPAID');
+  if(!jjmRows().length){ setPendingStatus("No JJM data in this payload · press ↻ Refresh first.", true); return; }
+  const postSel=selectedValues('jjmPostCols',postCols), preSel=selectedValues('jjmPreCols',preCols);
+  fillCheckDropdown('ddJjmPostColsPanel',postCols,postSel,v=>v);
+  fillCheckDropdown('ddJjmPreColsPanel',preCols,preSel,v=>v);
+  saveUiState();
   renderJjmTable();
   showDataOnly('jjmDataWrap');
-  setPendingStatus("JJM data loaded for the selected columns.");
+  setPendingStatus("JJM data loaded · POST PAID and PREPAID segments.");
 }
 function xmlEsc(v){
   return String(v==null?'':v).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
@@ -2763,7 +2841,14 @@ function bind(){
   if(pendingBtn) pendingBtn.onclick=unlockPendingData;
   const smartDataBtn=$('#smartDataBtn'); if(smartDataBtn) smartDataBtn.onclick=processSmartData;
   const jjmDataBtn=$('#jjmDataBtn'); if(jjmDataBtn) jjmDataBtn.onclick=processJjmData;
-  const jjmReloadBtn=$('#jjmReloadBtn'); if(jjmReloadBtn) jjmReloadBtn.onclick=renderJjmTable;
+  const jjmPostReload=$('#jjmPostReloadBtn'); if(jjmPostReload) jjmPostReload.onclick=renderJjmTable;
+  const jjmPreReload=$('#jjmPreReloadBtn'); if(jjmPreReload) jjmPreReload.onclick=renderJjmTable;
+  const jjmPostReset=$('#jjmPostResetBtn'); if(jjmPostReset) jjmPostReset.onclick=()=>resetJjmSelection('POST PAID');
+  const jjmPreReset=$('#jjmPreResetBtn'); if(jjmPreReset) jjmPreReset.onclick=()=>resetJjmSelection('PREPAID');
+  const jjmPostExport=$('#jjmPostExportBtn'); if(jjmPostExport) jjmPostExport.onclick=()=>exportJjm('POST PAID');
+  const jjmPreExport=$('#jjmPreExportBtn'); if(jjmPreExport) jjmPreExport.onclick=()=>exportJjm('PREPAID');
+  const jjmNotFoundExport=$('#jjmNotFoundExportBtn'); if(jjmNotFoundExport) jjmNotFoundExport.onclick=()=>exportJjm('NOT FOUND');
+  const jjmExportAll=$('#jjmExportAllBtn'); if(jjmExportAll) jjmExportAll.onclick=()=>exportJjm('ALL');
   const pendingX=$('#pendingExportXls');
   if(pendingX) pendingX.onclick=exportPendingXls;
 
@@ -2789,9 +2874,9 @@ function bind(){
     feeder:'outFeeders',connection:'outConnections',meter:'outMeters',billissue:'billIssueSel',
     billesd:'billIssueEsds',billcategory:'billIssueCats',billstatus:'billIssueStatuses',
     billmeter:'billIssueMeters',revquarter:'revQuarters',dailydate:'dailyDates',nlecdate:'nlecDates',
-    jjmcols:'jjmCols'}[dd]);
+    jjmpostcols:'jjmPostCols',jjmprecols:'jjmPreCols'}[dd]);
   const renderForDropdown = dd => {
-    if(dd==='jjmcols'){ const cols=jjmColumns(); ddButtonLabel('ddJjmColsBtn','Columns',S.jjmCols||cols,cols,v=>v); return; }
+    if(dd==='jjmpostcols'||dd==='jjmprecols'){ renderJjmTable(); return; }
     if(dd==='dailydate'||dd==='nlecdate') return renderDaily();
     if(['billissue','billesd','billcategory','billstatus','billmeter'].includes(dd)) return renderBilling();
     if(dd==='revquarter') return renderRevenue();
@@ -2806,6 +2891,7 @@ function bind(){
       const val=e.target.value;
       const vals=S[key]||[];
       S[key]=e.target.checked ? vals.concat(vals.includes(val)?[]:[val]) : vals.filter(x=>x!==val);
+      saveUiState();
       renderForDropdown(p.dataset.dd);
     });
     p.addEventListener('click',e=>{
@@ -2815,6 +2901,7 @@ function bind(){
       if(!key) return;
       const vals=$$('#'+p.id+' input[type=checkbox]').map(x=>x.value);
       S[key]=b.hasAttribute('data-dd-all') ? vals : [];
+      saveUiState();
       renderForDropdown(p.dataset.dd);
     });
   });

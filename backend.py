@@ -45,7 +45,7 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(BASE, "cache")
 FILES_DIR = os.path.join(CACHE, "files")
 PARSED_DIR = os.path.join(CACHE, "parsed")
-PARSER_VERSION = "2"
+PARSER_VERSION = "3"
 os.makedirs(FILES_DIR, exist_ok=True)
 os.makedirs(PARSED_DIR, exist_ok=True)
 META_PATH = os.path.join(CACHE, "meta.json")
@@ -67,6 +67,7 @@ F_REV_BILLING = "119-FpuR9YdR_m2fUP0aeb_DKIfmMOtQ0"       # Billing efficiency C
 F_REV_COLLECTION = "1sn93Mz5EuPKuOI1OVSb8IbsrBoiWf8ki"    # Collection efficiency CSVs (demand, collection, CE)
 F_SMART = "1XW8tUc76UDKh7xcNbHUh6RkrerWZsM_U"             # Smart meter negative balance consumer lists
 F_JJM = "1bIQJxLwGQEPJq_30Z3vy0vXKmmhCBLAI"                # JJM consumer lists (CHESD / JESD)
+F_PREPAID = "1u668H7QZqlyNmyx_3vEKG-VTU0PlLsTj"            # Prepaid consumer lists (CHESD / JESD)
 SMART_CAT_SHEET = "1z6xOs18ocpN_jdWw7ToZ43dqc4Jqdrdz"     # APDCL consumer categories and codes
 SMART_CAT_GID = "1094177101"
 SMART_CAT_PATH = os.path.join(CACHE, "smart_categories.json")
@@ -477,8 +478,20 @@ def discover_jjm():
     return out
 
 
-def parse_jjm_file(local, name):
-    """Every consumer row from a JJM consumer list, as header -> value dicts."""
+def discover_prepaid():
+    """Prepaid consumer list workbooks (CHESD / JESD)."""
+    out = []
+    try:
+        for entry in list_folder(F_PREPAID):
+            if entry["name"].lower().endswith((".xlsx", ".xls", ".csv")):
+                out.append((entry["id"], entry["name"]))
+    except Exception as exc:
+        print(f"[{datetime.now():%H:%M:%S}] Prepaid folder unavailable: {exc}", file=sys.stderr)
+    return out
+
+
+def parse_consumer_list(local, name, esd_override=None):
+    """Consumer rows from a JJM / prepaid list: [(digits, record), ...]."""
     rows = workbook_rows(local, 40)
     if not rows:
         return []
@@ -487,17 +500,46 @@ def parse_jjm_file(local, name):
     idx = col.get("consumer no")
     if idx is None:
         return []
-    esd = esd_from_text(name) or ""
+    esd = esd_override or esd_from_text(name) or ""
     out = []
     for row in rows[1:]:
         value = clean(row[idx]) if idx < len(row) else ""
-        if not re.sub(r"\D", "", value):
+        digits = re.sub(r"\D", "", value)
+        if not digits:
             continue
-        rec = {"ESD": esd, "JJM File": name}
+        rec = {"ESD": esd, "Source File": name}
         for h, i in col.items():
             if i < len(row):
                 rec[headers[i]] = clean(row[i])
-        out.append(rec)
+        out.append((digits, rec))
+    return out
+
+
+def parse_jjm_file(local, name):
+    """Backward-compatible wrapper for JJM consumer lists."""
+    return [rec for _digits, rec in parse_consumer_list(local, name)]
+
+
+def parse_outstanding_rows(local, name, esd):
+    """Full consumer rows from billingPaymentStatus, keyed by digits-only ID."""
+    rows = workbook_rows(local, 39)
+    if not rows:
+        return {}
+    headers = [clean(h) for h in rows[0]]
+    col = {h.lower(): i for i, h in enumerate(headers) if h}
+    idx = col.get("consumer no")
+    if idx is None:
+        return {}
+    out = {}
+    for row in rows[1:]:
+        digits = re.sub(r"\D", "", clean(row[idx]) if idx < len(row) else "")
+        if not digits:
+            continue
+        rec = {"ESD": esd, "Source File": name}
+        for h, i in col.items():
+            if i < len(row):
+                rec[headers[i]] = clean(row[i])
+        out[digits] = rec
     return out
 
 
@@ -649,7 +691,7 @@ TAB_SOURCE_KINDS = {
     "billing": ("billing",),
     "outstanding": ("outstanding",),
     "smart": ("smart",),
-    "data": ("pending", "jjm", "smart"),
+    "data": ("pending", "jjm", "prepaid", "smart"),
 }
 
 
@@ -1519,7 +1561,7 @@ def parse_antitheft_arrear():
             months.append({"month_key":"", "month_label": clean(f.get("name","")), "as_of":"", "antitheft":[], "arrear":[], "source_id": f.get("id"), "source_name": f.get("name",""), "error": str(e)})
     months.sort(key=lambda x: x.get("month_key") or "", reverse=True)
     return {"source_folder_id": F_ANTITHEFT, "months": months, "pulled_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
-def parse_outstanding(local, name, esd, today, jjm_ids=None):
+def parse_outstanding(local, name, esd, today):
     rows = workbook_rows(local, 39)
     if not rows:
         return None
@@ -1537,7 +1579,6 @@ def parse_outstanding(local, name, esd, today, jjm_ids=None):
     payment_months = defaultdict(lambda: [0, 0.0])
     feeder_payment_months = defaultdict(lambda: defaultdict(lambda: [0, 0.0]))
     ageing_consumers = []
-    jjm_rows = []
     total_rows = 0
 
     for row in rows[1:]:
@@ -1545,13 +1586,6 @@ def parse_outstanding(local, name, esd, today, jjm_ids=None):
         if not consumer and not clean(g(row, "Consumer Name")):
             continue
         total_rows += 1
-        if jjm_ids and re.sub(r"\D", "", consumer) in jjm_ids:
-            full = {"ESD": esd}
-            for h, v in zip(rows[0], row):
-                h = clean(h)
-                if h:
-                    full[h] = clean(v)
-            jjm_rows.append(full)
         cat = clean(g(row, "Category")) or "UNKNOWN"
         feed = clean(g(row, "Feeder Name")) or "UNKNOWN"
         amt = num(g(row, "Outstanding"))
@@ -1640,7 +1674,6 @@ def parse_outstanding(local, name, esd, today, jjm_ids=None):
         },
         "ageing_consumers_cols": ["esd","consumer","name","phone","category","feeder","outstanding","status","meter","indexed","paid"],
         "ageing_consumers_rows": [[c.get("esd",""),c.get("consumer",""),c.get("name",""),c.get("phone",""),c.get("category",""),c.get("feeder",""),c.get("outstanding",0),c.get("status",""),c.get("meter",""),c.get("indexed",""),c.get("paid","")] for c in ageing_consumers],
-        "jjm_rows": jjm_rows,
     }
 
 
@@ -1653,11 +1686,13 @@ def build_data(force=False):
     rev_entries = rev_metric_sources()
     smart_entries = discover_smart()
     jjm_entries = discover_jjm()
+    prepaid_entries = discover_prepaid()
     all_entries = [x for group in found.values() for x in group] + \
         [(f["id"], f["name"], None) for d in daily_entries for f in d["files"]] + \
         [(fid, name, None) for fid, name, _ in rev_entries] + \
         [(fid, name, None) for fid, name in smart_entries] + \
-        [(fid, name, None) for fid, name in jjm_entries]
+        [(fid, name, None) for fid, name in jjm_entries] + \
+        [(fid, name, None) for fid, name in prepaid_entries]
     if SHEET_FILE_ID:
         all_entries.append((SHEET_FILE_ID, "NLEC REV DATA.xlsx", None))
     prefetch_tokens(all_entries, meta, force)
@@ -1667,6 +1702,7 @@ def build_data(force=False):
     fetch_list += rev_entries
     fetch_list += [(fid, name, "smart") for fid, name in smart_entries]
     fetch_list += [(fid, name, "jjm") for fid, name in jjm_entries]
+    fetch_list += [(fid, name, "prepaid") for fid, name in prepaid_entries]
     acquire_all(fetch_list, meta, force)
 
     kind_by_id = {fid: kind for fid, _name, kind in fetch_list}
@@ -1687,16 +1723,23 @@ def build_data(force=False):
                 smart_rows[row[0]].append(row[1:])
     smart_categories = smart_category_map()
 
+    # Only consumer numbers come from the JJM lists. Details are pulled from
+    # billingPaymentStatus (POST PAID) or the prepaid consumer lists (PREPAID).
     jjm_records = {}
     for file_id, name in jjm_entries:
         local = acquire(file_id, name, "jjm", meta, force)
-        for rec in parsed_result(file_id, meta, "jjm", name + "|full-rows",
-                                 lambda: parse_jjm_file(local, name)):
-            digits = re.sub(r"\D", "", rec.get("Consumer No", ""))
+        for digits, rec in parsed_result(file_id, meta, "jjm", name + "|consumers",
+                                         lambda p=local, n=name: parse_consumer_list(p, n)):
             if digits:
-                jjm_records[digits] = rec
-    jjm_ids = set(jjm_records)
-    jjm_sig = hashlib.md5(",".join(sorted(jjm_ids)).encode()).hexdigest() if jjm_ids else ""
+                jjm_records[digits] = {"Consumer No": rec.get("Consumer No", ""),
+                                       "ESD": rec.get("ESD", "")}
+    prepaid_by_consumer = {}
+    for file_id, name in prepaid_entries:
+        local = acquire(file_id, name, "prepaid", meta, force)
+        for digits, rec in parsed_result(file_id, meta, "prepaid", name + "|rows",
+                                         lambda p=local, n=name: parse_consumer_list(p, n)):
+            if digits:
+                prepaid_by_consumer[digits] = rec
 
     rev_metrics = {e: {} for e in ESDS}
     for file_id, name, kind in rev_entries:
@@ -1729,36 +1772,51 @@ def build_data(force=False):
                 billing[esd][parsed["key"]] = parsed
                 sources.append({"kind": f"Billing report · {esd.title()}", "name": name, "id": file_id})
 
-    jjm_by_consumer = {}
+    post_by_consumer = {}
     for file_id, name, esd in found["outstanding"]:
         p = acquire(file_id, name, "outstanding", meta, force)
-        parsed = parsed_result(file_id, meta, "outstanding", f"{esd}|{today.isoformat()}|{jjm_sig}",
-                               lambda: parse_outstanding(p, name, esd, today, jjm_ids))
+        parsed = parsed_result(file_id, meta, "outstanding", f"{esd}|{today.isoformat()}",
+                               lambda fp=p, fn=name, fe=esd: parse_outstanding(fp, fn, fe, today))
         if parsed:
             outstanding[esd] = parsed
-            for rec in parsed.get("jjm_rows") or []:
-                jjm_by_consumer[re.sub(r"\D", "", rec.get("Consumer No", ""))] = rec
             sources.append({"kind": f"Outstanding · {esd.title()}", "name": name, "id": file_id})
-    matched = 0
+        for digits, rec in parsed_result(file_id, meta, "outstanding-rows", name,
+                                         lambda fp=p, fn=name, fe=esd: parse_outstanding_rows(fp, fn, fe)).items():
+            post_by_consumer[digits] = rec
+    for file_id, name in prepaid_entries:
+        esd = esd_from_text(name) or ""
+        sources.append({"kind": f"Prepaid consumer list · {esd.title()}" if esd else "Prepaid consumer list",
+                        "name": name, "id": file_id})
+    postpaid = prepaid = not_found = 0
     for digits, rec in jjm_records.items():
-        extra = jjm_by_consumer.get(digits)
-        rec["Billing Data"] = "Yes" if extra else "No"
-        if not extra:
-            continue
-        matched += 1
-        for k, v in extra.items():
-            if k == "ESD" or not str(v).strip():
-                continue
-            if k not in rec or not str(rec[k]).strip():
-                rec[k] = v
+        extra = post_by_consumer.get(digits)
+        if extra:
+            rec["Segment"] = "POST PAID"
+            postpaid += 1
+            for k, v in extra.items():
+                if k not in ("Consumer No", "ESD"):
+                    rec[k] = v
+        elif digits in prepaid_by_consumer:
+            rec["Segment"] = "PREPAID"
+            prepaid += 1
+            for k, v in prepaid_by_consumer[digits].items():
+                if k not in ("Consumer No", "ESD"):
+                    rec[k] = v
+        else:
+            rec["Segment"] = "NOT FOUND"
+            not_found += 1
     esd_order = {e: i for i, e in enumerate(ESDS)}
     jjm_rows = sorted(jjm_records.values(),
                       key=lambda r: (esd_order.get(r.get("ESD", ""), 99), r.get("Consumer No", "")))
-    jjm_cols = ["ESD", "JJM File"]
+    jjm_cols = ["ESD", "Consumer No", "Segment"]
     for rec in jjm_rows:
         for k in rec:
             if k not in jjm_cols:
                 jjm_cols.append(k)
+    jjm_post_cols = list(dict.fromkeys(["ESD", "Consumer No", "Segment"] +
+        [k for rec in jjm_rows if rec.get("Segment") == "POST PAID" for k in rec]))
+    jjm_pre_cols = list(dict.fromkeys(["ESD", "Consumer No", "Segment"] +
+        [k for rec in jjm_rows if rec.get("Segment") == "PREPAID" for k in rec]))
 
     pending_service = {}
     for file_id, name, esd in found.get("pending", []):
@@ -1812,7 +1870,10 @@ def build_data(force=False):
         "pending_service": pending_service,
         "rev_metrics": rev_metrics,
         "last_updates": last_updates,
-        "jjm": {"cols": jjm_cols, "rows": jjm_rows, "consumers": len(jjm_ids), "matched": matched},
+        "jjm": {"cols": jjm_cols, "post_cols": jjm_post_cols, "pre_cols": jjm_pre_cols,
+                "rows": jjm_rows, "consumers": len(jjm_records),
+                "postpaid": postpaid, "prepaid": prepaid, "not_found": not_found,
+                "matched": postpaid + prepaid},
         "smart_meter": {
             "as_on": today.isoformat(),
             "cols": ["consumer", "name", "category_code", "department", "balance", "last_recharge"],
