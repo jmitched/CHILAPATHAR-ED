@@ -691,6 +691,7 @@ def build_erp(meta, force, sources):
     sources.append({"kind": "ERP ALL PR", "name": "Purchase Requisition", "id": ERP_PR_SHEET})
     sources.append({"kind": "ERP ALL PO", "name": "Purchase Order", "id": ERP_PO_SHEET})
     stores = {}
+    store_tokens = {}
     try:
         entries = list_folder(F_STORE)
     except Exception as exc:
@@ -705,11 +706,16 @@ def build_erp(meta, force, sources):
             local = acquire(entry["id"], name, "erp-store", meta, force)
             stores[label] = parsed_result(entry["id"], meta, "erp-store", name,
                                           lambda p=local, n=name: parse_store_file(p, n))
+            store_tokens[label] = {"id": entry["id"], "name": name,
+                                   "token": meta.get(entry["id"], {}).get("token")}
             sources.append({"kind": f"ERP Store · {label}", "name": name, "id": entry["id"]})
         except Exception as exc:
             print(f"[{datetime.now():%H:%M:%S}] ERP store {name} unavailable: {exc}", file=sys.stderr)
     return {"pr": pr, "po": po, "stores": stores,
-            "loc_map": ERP_LOC_MAP, "acct_map": ERP_ACCT_MAP}
+            "loc_map": ERP_LOC_MAP, "acct_map": ERP_ACCT_MAP,
+            "tokens": {"pr": meta.get("erp-pr", {}).get("token"),
+                       "po": meta.get("erp-po", {}).get("token"),
+                       "stores": store_tokens}}
 
 
 def daily_sources():
@@ -2048,7 +2054,26 @@ def build_data(force=False):
             print(f"[{datetime.now():%H:%M:%S}] sheet tab {tab} unavailable: {exc}", file=sys.stderr)
 
     eff = merge_sheet(tabs)
+    erp = build_erp(meta, force, sources)
+    file_groups = {
+        "perf": [fid for fid, _name, _esd in found.get("perf", [])],
+        "billing": [fid for fid, _name, _esd in found.get("billing", [])],
+        "outstanding": [fid for fid, _name, _esd in found.get("outstanding", [])],
+        "daily": [f["id"] for d in daily_entries for f in d["files"]],
+        "revmetrics": [fid for fid, _name, _kind in rev_entries],
+        "smart": [fid for fid, _name in smart_entries],
+        "sheet": [SHEET_FILE_ID] if SHEET_FILE_ID else [],
+        "erp_store": [entry["id"] for entry in (erp.get("tokens", {}).get("stores", {}).values())],
+    }
+    file_tokens = {}
+    for ids in file_groups.values():
+        for fid in ids:
+            tok = meta.get(fid, {}).get("token")
+            if tok:
+                file_tokens[fid] = tok
     payload = {
+        "file_groups": file_groups,
+        "file_tokens": file_tokens,
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "as_on_date": today.isoformat(),
         "esds": list(ESDS),
@@ -2079,7 +2104,7 @@ def build_data(force=False):
             "categories": smart_categories,
             "source_folder_id": F_SMART,
         },
-        "erp": build_erp(meta, force, sources),
+        "erp": erp,
         "antitheft_arrear": (parse_antitheft_arrear() if True else {"months":[]}),
     }
     with open(DATA_PATH, "w", encoding="utf-8") as f:
