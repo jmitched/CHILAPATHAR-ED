@@ -927,7 +927,14 @@ body.mobile-view .rev-panes{grid-template-columns:1fr;gap:10px}
           <div class="section">
             <div class="section-head">
               <h2>A. ALL PR <span class="hint" id="erpPrCount"></span></h2>
-              <div class="filters"><button class="export" id="erpPrExportBtn" type="button">Export XLSX</button></div>
+              <div class="filters">
+                <select id="erpPrSort" title="Sort ALL PR rows">
+                  <option value="">Sort: Source order</option>
+                  <option value="material_asc">Material: A → Z</option>
+                  <option value="material_desc">Material: Z → A</option>
+                </select>
+                <button class="export" id="erpPrExportBtn" type="button">Export XLSX</button>
+              </div>
             </div>
             <div class="section" id="erpPrSummaryWrap">
               <div class="section-head"><h2>SUMMARY · NUMBER OF MATERIALS FOR EACH LOCATION</h2></div>
@@ -940,7 +947,20 @@ body.mobile-view .rev-panes{grid-template-columns:1fr;gap:10px}
           <div class="section">
             <div class="section-head">
               <h2>B. ALL PO <span class="hint" id="erpPoCount"></span></h2>
-              <div class="filters"><button class="export" id="erpPoExportBtn" type="button">Export XLSX</button></div>
+              <div class="filters">
+                <select id="erpPoSort" title="Sort ALL PO rows">
+                  <option value="">Sort: Source order</option>
+                  <option value="supplier_asc">Supplier: A → Z</option>
+                  <option value="supplier_desc">Supplier: Z → A</option>
+                  <option value="material_asc">Material: A → Z</option>
+                  <option value="material_desc">Material: Z → A</option>
+                  <option value="year_asc">Year: Oldest → Newest</option>
+                  <option value="year_desc">Year: Newest → Oldest</option>
+                  <option value="fy_asc">Financial Year: Oldest → Newest</option>
+                  <option value="fy_desc">Financial Year: Newest → Oldest</option>
+                </select>
+                <button class="export" id="erpPoExportBtn" type="button">Export XLSX</button>
+              </div>
             </div>
             <div id="erpPoTable"></div>
           </div>
@@ -1171,6 +1191,7 @@ const S = {tab:'daily',admin:storedAdmin,dailyDates:null,nlecDates:null,
   revEsd:'BOTH',revYear:'',revMonth:'',revQuarters:null,billEsd:'BOTH',billYear:'',billMonth:'',billIssueSel:null,billIssueSearch:'',billHighSearchChilapathar:'',billHighSearchJonai:'',
   billIssueEsds:null,billIssueCats:null,billIssueStatuses:null,billIssueMeters:null,
   jjmPostCols:null,jjmPreCols:null,erpStoreSel:null,erpStoreName:'',erpSub:'pr',
+  erpPrSort:'',erpPoSort:'',
   outEsd:'BOTH',outYear:'',outMonth:'',outAgeSearch:'',outAgeMinAmount:'',outAgeSort:'months',
   outAgeMonths:null,outAgeCats:null,outAgeEsds:null,outFeeders:null,outConnections:null,outMeters:null,
   periodTouched:{daily:false,rev:false,bill:false,out:false}};
@@ -1188,7 +1209,8 @@ function saveUiState(){
       billHighSearchChilapathar:S.billHighSearchChilapathar,
       billHighSearchJonai:S.billHighSearchJonai,
       jjmPostCols:S.jjmPostCols, jjmPreCols:S.jjmPreCols,
-      erpStoreSel:S.erpStoreSel, erpStoreName:S.erpStoreName, erpSub:S.erpSub
+      erpStoreSel:S.erpStoreSel, erpStoreName:S.erpStoreName, erpSub:S.erpSub,
+      erpPrSort:S.erpPrSort, erpPoSort:S.erpPoSort
     }));
   }catch(e){}
 }
@@ -1199,7 +1221,7 @@ function restoreUiState(){
     ['tab','revEsd','revYear','revMonth','billEsd','billYear','billMonth',
      'outEsd','outYear','outMonth','billIssueSearch','billHighSearchChilapathar',
      'billHighSearchJonai','jjmPostCols','jjmPreCols',
-     'erpStoreSel','erpStoreName','erpSub'].forEach(k=>{
+     'erpStoreSel','erpStoreName','erpSub','erpPrSort','erpPoSort'].forEach(k=>{
       if(saved[k]!==undefined && saved[k]!==null) S[k]=saved[k];
     });
     if(saved.periodTouched && typeof saved.periodTouched==='object'){
@@ -2921,12 +2943,87 @@ function erpExportSheet(name, cols, rows){
   const body=rows.map((r,i)=>[i+1].concat(cols.map(c=>r[c]==null?'':r[c])));
   return xlsSheetXml(name, headers, body);
 }
+function erpSortKey(v){ return String(v==null?'':v).trim().toLowerCase(); }
+function erpCmpNatural(a,b){
+  const x=erpSortKey(a), y=erpSortKey(b);
+  if(!x && !y) return 0;
+  if(!x) return 1;
+  if(!y) return -1;
+  if(/^\d+(?:\.\d+)?$/.test(x) && /^\d+(?:\.\d+)?$/.test(y)){
+    const nx=Number(x), ny=Number(y);
+    return nx<ny?-1:nx>ny?1:0;
+  }
+  const ax=x.match(/\d+|\D+/g)||[], ay=y.match(/\d+|\D+/g)||[];
+  for(let i=0;i<Math.min(ax.length,ay.length);i++){
+    const px=ax[i], py=ay[i];
+    if(/^\d$/.test(px[0]) && /^\d$/.test(py[0])){
+      const nx=Number(px), ny=Number(py);
+      if(nx!==ny) return nx<ny?-1:1;
+    } else if(px!==py) return px<py?-1:1;
+  }
+  return ax.length-ay.length;
+}
+function erpPoDatePart(r){
+  const d=String((r&&r._doc_date)||'').trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : '';
+}
+function erpPoYear(r){ const d=erpPoDatePart(r); return d ? Number(d.slice(0,4)) : null; }
+function erpPoFyStart(r){
+  const d=erpPoDatePart(r);
+  if(!d) return null;
+  const y=Number(d.slice(0,4)), m=Number(d.slice(5,7));
+  return m>=4 ? y : y-1;
+}
+function erpSortRows(rows, mode, kind){
+  const arr=(rows||[]).slice();
+  if(!mode) return arr;
+  const desc=/_desc$/.test(mode), base=mode.replace(/_(asc|desc)$/,''), sign=desc?-1:1;
+  const matKey=kind==='pr'?'MATERIAL NO':'MATERIAL CODE';
+  const idKey=kind==='pr'?'PURCHASE REQUISITION NUMBER':'PO NUMBER';
+  function missing(r){
+    if(base==='material') return !erpSortKey(r[matKey]);
+    if(base==='supplier') return !erpSortKey(r['SUPPLIER']);
+    if(base==='year') return erpPoYear(r)===null;
+    if(base==='fy') return erpPoFyStart(r)===null;
+    return false;
+  }
+  function primary(r1,r2){
+    if(base==='material') return erpCmpNatural(r1[matKey],r2[matKey]);
+    if(base==='supplier') return erpCmpNatural(r1['SUPPLIER'],r2['SUPPLIER']);
+    if(base==='year') return (erpPoYear(r1)-erpPoYear(r2)) || erpCmpNatural(erpPoDatePart(r1),erpPoDatePart(r2));
+    if(base==='fy') return (erpPoFyStart(r1)-erpPoFyStart(r2)) || erpCmpNatural(erpPoDatePart(r1),erpPoDatePart(r2));
+    return 0;
+  }
+  arr.sort((r1,r2)=>{
+    const m1=missing(r1), m2=missing(r2);
+    if(m1!==m2) return m1?1:-1;
+    const p=primary(r1,r2);
+    if(p) return sign*p;
+    const s=erpCmpNatural(r1[idKey],r2[idKey]);
+    if(s) return s;
+    return erpCmpNatural(r1['DESCRIPTION'],r2['DESCRIPTION']);
+  });
+  return arr;
+}
+function erpSortLabel(id){
+  const el=$(id);
+  if(!el) return '';
+  const opt=el.options[el.selectedIndex];
+  return opt ? opt.textContent.replace(/^Sort:\s*/,'') : '';
+}
+function erpSyncSortSelects(){
+  const pr=$('#erpPrSort'), po=$('#erpPoSort');
+  if(pr && pr.value!==(S.erpPrSort||'')) pr.value=S.erpPrSort||'';
+  if(po && po.value!==(S.erpPoSort||'')) po.value=S.erpPoSort||'';
+}
 function renderErpPr(){
+  erpSyncSortSelects();
   const pr=erpData().pr||{};
   const cols=pr.cols||[];
-  const rows=pr.rows||[];
+  const rows=erpSortRows(pr.rows||[], S.erpPrSort, 'pr');
+  const sortTxt=S.erpPrSort ? ' · sorted by '+erpSortLabel('#erpPrSort') : '';
   const setTxt=(id,txt)=>{ const el=$(id); if(el) el.textContent=txt; };
-  setTxt('#erpPrCount','· '+fmt(rows.length)+' item(s)');
+  setTxt('#erpPrCount','· '+fmt(rows.length)+' item(s)'+sortTxt);
   const sum=(pr.summary||{}).locations||[];
   const sumRows=sum.map(l=>({'Storage Location':l.location,'Code':l.code||'—',
     'Number of Materials':fmt(l.materials),'Number of Items':fmt(l.items)}));
@@ -2936,9 +3033,11 @@ function renderErpPr(){
   table('erpPrTable',colDefs,rows,'erpPrTable',rows);
 }
 function renderErpPo(){
+  erpSyncSortSelects();
   const po=erpData().po||{};
-  const cols=po.cols||[], rows=po.rows||[];
-  const el=$('#erpPoCount'); if(el) el.textContent='· '+fmt(rows.length)+' item(s)';
+  const cols=po.cols||[], rows=erpSortRows(po.rows||[], S.erpPoSort, 'po');
+  const el=$('#erpPoCount');
+  if(el) el.textContent='· '+fmt(rows.length)+' item(s)'+(S.erpPoSort ? ' · sorted by '+erpSortLabel('#erpPoSort') : '');
   const colDefs=cols.map(c=>({key:c,label:c,l:true}));
   table('erpPoTable',colDefs,rows,'erpPoTable',rows);
 }
@@ -2989,7 +3088,8 @@ function processErpData(){
   setPendingStatus('ERP data loaded · ALL PR, ALL PO, STORE DATA.');
 }
 function exportErpPr(){
-  const pr=erpData().pr||{}, cols=pr.cols||[], rows=pr.rows||[];
+  const pr=erpData().pr||{}, cols=pr.cols||[];
+  const rows=erpSortRows(pr.rows||[], S.erpPrSort, 'pr');
   if(!rows.length){ setPendingStatus('No ALL PR rows to export.', true); return; }
   const sum=(pr.summary||{}).locations||[];
   const sumCols=['Storage Location','Code','Number of Materials','Number of Items'];
@@ -2998,13 +3098,16 @@ function exportErpPr(){
     erpExportSheet('ALL PR',cols,rows),
     xlsSheetXml('SUMMARY',sumCols,sumRows)
   ]);
-  setPendingStatus('Exported '+fmt(rows.length)+' ALL PR item(s) + SUMMARY.');
+  setPendingStatus('Exported '+fmt(rows.length)+' ALL PR item(s) + SUMMARY'+
+    (S.erpPrSort ? ' · sorted by '+erpSortLabel('#erpPrSort') : '')+'.');
 }
 function exportErpPo(){
-  const po=erpData().po||{}, cols=po.cols||[], rows=po.rows||[];
+  const po=erpData().po||{}, cols=po.cols||[];
+  const rows=erpSortRows(po.rows||[], S.erpPoSort, 'po');
   if(!rows.length){ setPendingStatus('No ALL PO rows to export.', true); return; }
   xlsDownload('ERP_ALL_PO.xlsx',[erpExportSheet('ALL PO',cols,rows)]);
-  setPendingStatus('Exported '+fmt(rows.length)+' ALL PO item(s).');
+  setPendingStatus('Exported '+fmt(rows.length)+' ALL PO item(s)'+
+    (S.erpPoSort ? ' · sorted by '+erpSortLabel('#erpPoSort') : '')+'.');
 }
 function exportErpStore(){
   const name=S.erpStoreName||erpStoreNames()[0]||'STORE';
@@ -3169,6 +3272,12 @@ function bind(){
   const erpPrBtn=$('#erpPrBtn'); if(erpPrBtn) erpPrBtn.onclick=()=>erpShowSub('pr');
   const erpPoBtn=$('#erpPoBtn'); if(erpPoBtn) erpPoBtn.onclick=()=>erpShowSub('po');
   const erpStoreBtn=$('#erpStoreBtn'); if(erpStoreBtn) erpStoreBtn.onclick=()=>erpShowSub('store');
+  const erpPrSort=$('#erpPrSort'); if(erpPrSort) erpPrSort.onchange=()=>{
+    S.erpPrSort=erpPrSort.value||''; saveUiState(); renderErpPr();
+  };
+  const erpPoSort=$('#erpPoSort'); if(erpPoSort) erpPoSort.onchange=()=>{
+    S.erpPoSort=erpPoSort.value||''; saveUiState(); renderErpPo();
+  };
   const erpPrExport=$('#erpPrExportBtn'); if(erpPrExport) erpPrExport.onclick=exportErpPr;
   const erpPoExport=$('#erpPoExportBtn'); if(erpPoExport) erpPoExport.onclick=exportErpPo;
   const erpStoreExport=$('#erpStoreExportBtn'); if(erpStoreExport) erpStoreExport.onclick=exportErpStore;

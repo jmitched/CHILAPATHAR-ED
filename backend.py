@@ -45,7 +45,7 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(BASE, "cache")
 FILES_DIR = os.path.join(CACHE, "files")
 PARSED_DIR = os.path.join(CACHE, "parsed")
-PARSER_VERSION = "4"
+PARSER_VERSION = "5"
 os.makedirs(FILES_DIR, exist_ok=True)
 os.makedirs(PARSED_DIR, exist_ok=True)
 META_PATH = os.path.join(CACHE, "meta.json")
@@ -612,6 +612,20 @@ def parse_erp_pr(local):
     return {"cols": ERP_PR_COLS, "rows": out, "summary": summary}
 
 
+def erp_iso_date(value):
+    """Normalise SAP/Sheet date strings (M/D/YYYY, D/M/YYYY, ISO) to YYYY-MM-DD."""
+    s = clean(value)
+    if not s:
+        return ""
+    for fmt in ("%m/%d/%Y", "%d/%m/%Y", "%Y-%m-%d", "%d.%m.%Y", "%d-%b-%Y"):
+        try:
+            return datetime.strptime(s[:10], fmt).date().isoformat()
+        except ValueError:
+            continue
+    m = re.search(r"(\d{4})-(\d{2})-(\d{2})", s)
+    return m.group(0) if m else ""
+
+
 def parse_erp_po(local):
     """Parse the ERP ALL PO sheet into item rows with mapped codes."""
     with open(local, encoding="utf-8-sig", newline="") as f:
@@ -645,6 +659,7 @@ def parse_erp_po(local):
             "Order Unit": get(r, "Order Unit"),
             "Still to be invoiced (qty)": get(r, "Still to be invoiced (qty)"),
             "Still to be invoiced (val.)": get(r, "Still to be invoiced (val.)"),
+            "_doc_date": erp_iso_date(get(r, "Document Date")),
         })
     return {"cols": ERP_PO_COLS, "rows": out}
 
