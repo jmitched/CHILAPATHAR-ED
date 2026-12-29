@@ -73,6 +73,11 @@ ERP_PR_GID = "2084248634"
 ERP_PO_SHEET = "1PkZktO4svi_VVKQLT69Nz1HUOByEF9td"       # ERP ALL PO public sheet
 ERP_PO_GID = "192853680"
 F_STORE = "1f7Ao071Hd2t79bg16eesoX7i5yoywoDw"            # ERP store stock files
+F_ESUVIDHA = "1jAUcSUQcXulosOhnBX5AOU0UNnwj2lPN"        # E-SUVIDHA PERFORMANCE app / saved records folder
+ESUVIDHA_LOCAL_DIR = r"F:\OfflineCoding\E SUVIDHA PERFORMANCE"
+ESUVIDHA_WORK_NAME = "esuvidha_work.json"
+ESUVIDHA_WORK_FALLBACK_ID = "1btbAqiax8XKticm58-hzCbraBNh1cEfm"
+ESUVIDHA_REPORT_EXTS = (".xlsx", ".xlsm", ".xls", ".csv")
 ERP_LOC_MAP = {"CPED": "CHILAPATHAR ED", "CLSD": "CHILAPATHAR ESD", "JNSD": "JONAI ESD"}
 ERP_ACCT_MAP = {"A": "ASSET", "K": "COST CENTER", "D": "SERVICE"}
 ERP_PR_COLS = ["PURCHASE REQUISITION NUMBER", "Deletion Indicator", "Item Category",
@@ -881,7 +886,7 @@ TAB_SOURCE_KINDS = {
     "billing": ("billing",),
     "outstanding": ("outstanding",),
     "smart": ("smart",),
-    "data": ("pending", "jjm", "prepaid", "smart", "erp-pr", "erp-po", "erp-store"),
+    "data": ("pending", "jjm", "prepaid", "smart", "erp-pr", "erp-po", "erp-store", "esuvidha"),
 }
 
 
@@ -978,6 +983,135 @@ def acquire(file_id, name, kind, meta, force=False):
             last_error = exc
             time.sleep(1 + attempt)
     raise RuntimeError(f"download failed for {name}: {last_error}")
+
+
+# ---- E-SUVIDHA PERFORMANCE (mapped to F_ESUVIDHA Drive folder) -------------
+ESUVIDHA_DEFAULT_RULES = {
+    "meter_keywords": ["edited-correct fetch", "edited correct fetch", "no change"],
+    "response_keywords": ["no fetch", "defective", "inaccessible"],
+}
+
+
+def esuvidha_normalise_state(raw):
+    """Normalise esuvidha_work.json to {records, rules, last_circle}."""
+    raw = raw if isinstance(raw, dict) else {}
+    rules = raw.get("rules") if isinstance(raw.get("rules"), dict) else {}
+    records = []
+    for rec in raw.get("records", []) or []:
+        if not isinstance(rec, dict):
+            continue
+        item = {
+            "id": str(rec.get("id") or ""),
+            "circle": str(rec.get("circle") or ""),
+            "month": str(rec.get("month") or ""),
+            "year": str(rec.get("year") or ""),
+            "bidder": str(rec.get("bidder") or "M/s Pragyaware Informatics Pvt. Ltd."),
+            "y": int(num(rec.get("y"))),
+            "a": int(num(rec.get("a"))),
+            "b": int(num(rec.get("b"))),
+            "x": int(num(rec.get("x"))),
+            "e": int(num(rec.get("e"))),
+            "f": int(num(rec.get("f"))),
+            "signature": str(rec.get("signature") or ""),
+            "date": str(rec.get("date") or ""),
+            "seal_path": str(rec.get("seal_path") or ""),
+            "notes": str(rec.get("notes") or ""),
+            "source_file": str(rec.get("source_file") or ""),
+            "sample_decisions": dict(rec.get("sample_decisions") or {}),
+        }
+        item["c"] = (item["b"] / item["a"]) * 100.0 if item["a"] > 0 else 0.0
+        item["d"] = (item["f"] / item["e"]) * 100.0 if item["e"] > 0 else 0.0
+        item["sla"] = (item["c"] + item["d"]) / 2.0
+        records.append(item)
+    return {
+        "records": records,
+        "rules": {
+            "meter_keywords": list(rules.get("meter_keywords") or ESUVIDHA_DEFAULT_RULES["meter_keywords"]),
+            "response_keywords": list(rules.get("response_keywords") or ESUVIDHA_DEFAULT_RULES["response_keywords"]),
+        },
+        "last_circle": str(raw.get("last_circle") or ""),
+    }
+
+
+def discover_esuvidha():
+    """Find the esuvidha_work.json inside the mapped E-SUVIDHA Drive folder."""
+    try:
+        files = walk_files(F_ESUVIDHA, (".json",), max_depth=4)
+    except Exception as exc:
+        print(f"[{datetime.now():%H:%M:%S}] E-Suvidha folder listing failed: {exc}", file=sys.stderr)
+        files = []
+    work = next((f for f in files if clean(f["name"]).lower() == ESUVIDHA_WORK_NAME), None)
+    reports = [f for f in files if clean(f["name"]).lower().endswith(ESUVIDHA_REPORT_EXTS)]
+    return {
+        "work": {"id": work["id"], "name": work["name"]} if work else
+                {"id": ESUVIDHA_WORK_FALLBACK_ID, "name": ESUVIDHA_WORK_NAME},
+        "reports": [{"id": f["id"], "name": f["name"]} for f in reports],
+        "folder_id": F_ESUVIDHA,
+    }
+
+
+def load_esuvidha_state(meta, force=False):
+    """Load saved E-Suvidha state from the mapped Drive folder, importing the
+    local F:\\OfflineCoding\\E SUVIDHA PERFORMANCE work file when it is newer
+    or contains records that Drive does not have yet."""
+    info = discover_esuvidha()
+    work = info["work"]
+    state = {"records": [], "rules": dict(ESUVIDHA_DEFAULT_RULES), "last_circle": ""}
+    remote_ok = False
+    remote_modified = None
+    try:
+        local = acquire(work["id"], work["name"], "esuvidha", meta, force)
+        with open(local, "r", encoding="utf-8") as f:
+            state = esuvidha_normalise_state(json.load(f))
+        remote_ok = True
+        remote_modified = token_modified(meta.get(work["id"], {}).get("token"))
+    except Exception as exc:
+        print(f"[{datetime.now():%H:%M:%S}] E-Suvidha Drive state unavailable: {exc}", file=sys.stderr)
+
+    local_dir = ESUVIDHA_LOCAL_DIR
+    local_work = os.path.join(local_dir, "data", ESUVIDHA_WORK_NAME)
+    local_reports = []
+    if os.path.isdir(local_dir):
+        for root, dirs, names in os.walk(local_dir):
+            dirs[:] = [d for d in dirs if d.lower() not in ("__pycache__", ".git", "tests")]
+            for name in names:
+                if name.lower().endswith(ESUVIDHA_REPORT_EXTS):
+                    full = os.path.join(root, name)
+                    local_reports.append({"name": os.path.relpath(full, local_dir).replace("\\", "/"),
+                                          "size": os.path.getsize(full),
+                                          "modified": datetime.fromtimestamp(os.path.getmtime(full)).isoformat()})
+    local_reports.sort(key=lambda x: x["name"].lower())
+    local_imported = False
+    if os.path.isfile(local_work):
+        try:
+            with open(local_work, "r", encoding="utf-8") as f:
+                local_state = esuvidha_normalise_state(json.load(f))
+            local_mtime = datetime.fromtimestamp(os.path.getmtime(local_work), timezone.utc).isoformat()
+            if local_state["records"] and (not state["records"] or
+                                           not remote_ok or
+                                           (remote_modified and local_mtime > remote_modified)):
+                state = local_state
+                local_imported = True
+                remote_modified = local_mtime
+        except (OSError, ValueError):
+            pass
+
+    return {
+        "folder_id": F_ESUVIDHA,
+        "folder_url": f"https://drive.google.com/drive/folders/{F_ESUVIDHA}",
+        "work_file_id": work["id"],
+        "work_file_url": f"https://drive.google.com/file/d/{work['id']}/view",
+        "work_file_name": work["name"],
+        "drive_reports": info["reports"],
+        "local_dir": local_dir if os.path.isdir(local_dir) else "",
+        "local_reports": local_reports,
+        "local_imported": local_imported,
+        "updated_at": remote_modified,
+        "records": state["records"],
+        "rules": state["rules"],
+        "last_circle": state["last_circle"],
+        "final_sla": (sum(r["sla"] for r in state["records"]) / len(state["records"])) if state["records"] else 0.0,
+    }
 
 
 def sheet_url(tab):
@@ -1902,12 +2036,14 @@ def build_data(force=False):
     smart_entries = discover_smart()
     jjm_entries = discover_jjm()
     prepaid_entries = discover_prepaid()
+    esuvidha_info = discover_esuvidha()
     all_entries = [x for group in found.values() for x in group] + \
         [(f["id"], f["name"], None) for d in daily_entries for f in d["files"]] + \
         [(fid, name, None) for fid, name, _ in rev_entries] + \
         [(fid, name, None) for fid, name in smart_entries] + \
         [(fid, name, None) for fid, name in jjm_entries] + \
-        [(fid, name, None) for fid, name in prepaid_entries]
+        [(fid, name, None) for fid, name in prepaid_entries] + \
+        [(esuvidha_info["work"]["id"], esuvidha_info["work"]["name"], None)]
     if SHEET_FILE_ID:
         all_entries.append((SHEET_FILE_ID, "NLEC REV DATA.xlsx", None))
     prefetch_tokens(all_entries, meta, force)
@@ -1918,6 +2054,7 @@ def build_data(force=False):
     fetch_list += [(fid, name, "smart") for fid, name in smart_entries]
     fetch_list += [(fid, name, "jjm") for fid, name in jjm_entries]
     fetch_list += [(fid, name, "prepaid") for fid, name in prepaid_entries]
+    fetch_list += [(esuvidha_info["work"]["id"], esuvidha_info["work"]["name"], "esuvidha")]
     acquire_all(fetch_list, meta, force)
 
     kind_by_id = {fid: kind for fid, _name, kind in fetch_list}
@@ -2070,6 +2207,10 @@ def build_data(force=False):
 
     eff = merge_sheet(tabs)
     erp = build_erp(meta, force, sources)
+    esuvidha = load_esuvidha_state(meta, force)
+    if esuvidha["records"] or esuvidha["local_reports"]:
+        sources.append({"kind": "E-SUVIDHA PERFORMANCE",
+                        "name": esuvidha["work_file_name"], "id": esuvidha["work_file_id"]})
     file_groups = {
         "perf": [fid for fid, _name, _esd in found.get("perf", [])],
         "billing": [fid for fid, _name, _esd in found.get("billing", [])],
@@ -2079,6 +2220,7 @@ def build_data(force=False):
         "smart": [fid for fid, _name in smart_entries],
         "sheet": [SHEET_FILE_ID] if SHEET_FILE_ID else [],
         "erp_store": [entry["id"] for entry in (erp.get("tokens", {}).get("stores", {}).values())],
+        "esuvidha": [esuvidha["work_file_id"]],
     }
     file_tokens = {}
     for ids in file_groups.values():
@@ -2120,6 +2262,7 @@ def build_data(force=False):
             "source_folder_id": F_SMART,
         },
         "erp": erp,
+        "esuvidha": esuvidha,
         "antitheft_arrear": (parse_antitheft_arrear() if True else {"months":[]}),
     }
     with open(DATA_PATH, "w", encoding="utf-8") as f:
@@ -2267,6 +2410,37 @@ if Flask is not None:
                         "building": STATE["building"], "error": STATE["last_error"],
                         "auto_refresh_seconds": AUTO_REFRESH_SECONDS})
 
+    @app.route("/api/esuvidha/save", methods=["POST"])
+    def api_esuvidha_save():
+        """Persist E-Suvidha state locally and forward to the mapped Apps Script /exec URL."""
+        body = request.get_json(silent=True) or {}
+        state = esuvidha_normalise_state(body.get("state") or {})
+        endpoint = str(body.get("endpoint") or "").strip()
+        local_path = os.path.join(CACHE, ESUVIDHA_WORK_NAME)
+        try:
+            tmp = local_path + ".part"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(state, f, indent=2, ensure_ascii=False)
+            os.replace(tmp, local_path)
+        except OSError as exc:
+            return jsonify({"ok": False, "error": str(exc)}), 500
+        remote = None
+        if endpoint.startswith("https://script.google.com/"):
+            try:
+                payload = json.dumps({"action": "save", "folder_id": F_ESUVIDHA,
+                                      "work_file_id": ESUVIDHA_WORK_FALLBACK_ID, "state": state})
+                form = urllib.parse.urlencode({"payload": payload}).encode("utf-8")
+                with urlopen(endpoint, data=form, headers={"Content-Type": "application/x-www-form-urlencoded"},
+                             method="POST", timeout=60) as resp:
+                    remote = resp.read().decode("utf-8", "replace")[:1000]
+            except Exception as exc:
+                return jsonify({"ok": True, "local": True, "remote": False, "error": str(exc)})
+        if STATE["data"] is not None:
+            try:
+                STATE["data"].setdefault("esuvidha", {}).update(state)
+            except Exception:
+                pass
+        return jsonify({"ok": True, "local": True, "remote": bool(remote), "response": remote})
 
 
 if __name__ == "__main__":

@@ -299,8 +299,52 @@ tbody tr:hover{background:#f1f7fc}
 body.mobile-view .rev-panes{grid-template-columns:1fr;gap:10px}
 .out-tables{display:grid;gap:14px}
 .out-h3{font-size:11px;color:#5a6c80;margin:0 0 6px;letter-spacing:.4px;font-weight:700}
+/* JJM status summary tab (Outstanding & Connection Status) */
+.jjm-status-wrap{overflow-x:auto;margin-top:10px}
+.jjm-status-title{text-align:center;font-weight:800;font-size:15px;color:#122943;margin:4px 0 12px}
+table.jjm-status{border-collapse:collapse;width:100%;min-width:960px;font-size:12px}
+table.jjm-status th,table.jjm-status td{border:1px solid #8ea2b8;padding:6px 8px;text-align:center;vertical-align:middle}
+table.jjm-status thead th{background:#dce8f5;color:#122943;font-weight:700;line-height:1.25}
+table.jjm-status thead th.group{background:#cfdff0}
+table.jjm-status td.esd{text-align:left;font-weight:700;background:#f7fafc}
+table.jjm-status tr.total td{background:#e9f6f4;font-weight:800;color:#122943}
+.jjm-status-note{font-size:11px;color:#5a6c80;margin-top:10px;line-height:1.5}
 .tab-updated{font-size:11px;color:var(--muted);align-self:center;white-space:nowrap;
   background:#f2f6fa;border:1px solid var(--border);border-radius:20px;padding:4px 10px;font-weight:600}
+/* E-Suvidha Performance: faithful 4-tab workflow (original desktop app) */
+.es-subtabs{display:flex;flex-wrap:wrap;gap:6px;padding:8px 0;margin-top:8px;border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.es-subtabs button{border:1px solid #cfdae6;border-radius:8px;background:#fff;color:var(--muted);padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer}
+.es-subtabs button.active{background:#e9f6f4;color:var(--navy);border-color:rgba(14,159,143,.45)}
+.es-subtabs button .num{display:inline-block;background:#eef2f7;color:var(--blue);border-radius:5px;padding:1px 6px;margin-right:6px;font-size:11px}
+.es-subtabs button.active .num{background:var(--teal);color:#fff}
+.es-count-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px}
+.es-count-grid label{display:block;font-size:11px;font-weight:700;color:var(--muted);margin-bottom:4px}
+.es-count-grid input{width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;font-size:13px}
+.es-cert-doc{background:#fff;border:1px solid #b9c6d4;border-radius:10px;padding:28px;max-width:900px;margin:0 auto;font-family:"Times New Roman",Georgia,serif;color:#1a1a1a;font-size:12pt;line-height:1.5}
+.es-cert-doc *{box-sizing:border-box}
+.es-cert-doc .letterhead{border-bottom:2px solid #1f4e79;padding-bottom:8px;margin-bottom:22px;text-align:center}
+.es-cert-doc .org{font-size:14pt;font-weight:700;color:#1f4e79;letter-spacing:.3px}
+.es-cert-doc .sub{font-size:10pt;color:#444}
+.es-cert-doc h1{text-align:center;font-size:14pt;margin:0 0 18px;text-decoration:underline}
+.es-cert-doc p{margin:0 0 12px;text-align:justify}
+.es-cert-doc .section{font-weight:700;margin:14px 0 6px}
+.es-cert-doc table{width:100%;border-collapse:collapse;margin:0 0 8px}
+.es-cert-doc td{border:1px solid #bbb;padding:5px 10px;font-size:11pt}
+.es-cert-doc td.val{width:120px;font-weight:700;text-align:right}
+.es-cert-doc .sign{margin-top:30px;width:100%;border-collapse:collapse}
+.es-cert-doc .sign td{border:none;vertical-align:bottom;padding:6px 8px}
+.es-cert-doc .stamp{max-width:150px;max-height:90px;display:block}
+.es-cert-doc .placeholder{color:#777;font-style:italic;font-size:10pt}
+.es-cert-doc .meta{text-align:right;font-size:10pt;color:#555;margin-bottom:10px}
+.es-guide{white-space:pre-wrap;font-family:Consolas,"Segoe UI",monospace;font-size:12px;line-height:1.55;
+  background:#fff;border:1px solid var(--border);border-radius:8px;padding:16px;max-height:560px;overflow:auto}
+.es-rules-panel{display:none;background:#f8fbff;border:1px solid var(--border);border-radius:8px;padding:12px;margin:10px 0}
+.es-rules-panel textarea{width:100%;min-height:130px;padding:8px;border:1px solid var(--border);border-radius:7px;font-size:12px}
+.es-sample-row{cursor:pointer}
+.es-sample-row:hover{background:#f2f8fc}
+.es-sample-row.selected{background:#dbeafe}
+.es-warn{color:#b42318;font-weight:700;font-size:12px}
+@media print{body *{visibility:hidden}#esCertificate,#esCertificate *{visibility:visible}#esCertificate{position:absolute;left:0;top:0;max-width:none;border:0}}
 .data-process-list{display:flex;flex-direction:column;gap:6px;align-items:flex-start;margin:4px 0 10px}
 .data-process-list .export{display:flex;align-items:center;gap:10px;width:min(620px,100%);text-align:left;
   padding:9px 12px;font-size:12px;letter-spacing:.3px}
@@ -821,6 +865,7 @@ body.mobile-view .rev-panes{grid-template-columns:1fr;gap:10px}
           <button class="export" id="smartDataBtn" type="button"><b>2.</b> SMART METER NEGATIVE BALANCE <span class="arrow">-------&gt;&gt;</span> PROCESS</button>
           <button class="export" id="jjmDataBtn" type="button"><b>3.</b> JJM DATA <span class="arrow">-----------------------------&gt;&gt;</span> PROCESS</button>
           <button class="export" id="erpDataBtn" type="button"><b>4.</b> ERP <span class="arrow">-------------------------------&gt;&gt;</span> PROCESS</button>
+          <button class="export" id="esuvidhaDataBtn" type="button"><b>5.</b> E-SUVIDHA PERFORMANCE <span class="arrow">-------------------------&gt;&gt;</span> PROCESS</button>
         </div>
         <div class="hint" id="pendingStatus">Enter the password, then press a PROCESS button.</div>
       </div>
@@ -862,8 +907,13 @@ body.mobile-view .rev-panes{grid-template-columns:1fr;gap:10px}
               <button class="export" id="jjmExportFourTabsBtn" type="button">Export 4 Tabs XLSX</button>
             </div>
           </div>
-          <div class="hint margin">Export options: CHILAPATHAR &amp; JONAI tabs (1st bordered segment POST PAID, 2nd PREPAID) + SUMMARY tab; or 4 tabs (CHILAPATHAR POSTPAID, CHILAPATHAR PREPAID, JONAI POSTPAID, JONAI PREPAID) + SUMMARY tab. SUMMARY has ESD-wise and segment-wise counts only (no DATA SOURCES &amp; RULE, source names or folder IDs).</div>
+          <div class="hint margin">Export options: CHILAPATHAR &amp; JONAI tabs (1st bordered segment POST PAID, 2nd PREPAID) + SUMMARY tab; or 4 tabs (CHILAPATHAR POSTPAID, CHILAPATHAR PREPAID, JONAI POSTPAID, JONAI PREPAID) + SUMMARY tab. SUMMARY has ESD-wise and segment-wise counts only (no DATA SOURCES &amp; RULE, source names or folder IDs). An additional STATUS SUMMARY tab carries the Outstanding &amp; Connection Status of JJM Consumers table shown in the SUMMARY view above.</div>
           <div class="hint margin" id="jjmHint"></div>
+          <div class="es-subtabs" id="jjmViewTabs">
+            <button type="button" data-jjm-view="data" class="active">JJM CONSUMER DATA</button>
+            <button type="button" data-jjm-view="summary">SUMMARY (Outstanding &amp; Connection Status)</button>
+          </div>
+          <div id="jjmDataView">
           <div class="rev-panes">
             <div class="rev-pane">
               <div class="section-head">
@@ -908,6 +958,16 @@ body.mobile-view .rev-panes{grid-template-columns:1fr;gap:10px}
               <div><h3 class="out-h3">Chilapathar ESD</h3><div id="jjmNotFoundTable-CHILAPATHAR"></div></div>
               <div><h3 class="out-h3">Jonai ESD</h3><div id="jjmNotFoundTable-JONAI"></div></div>
             </div>
+          </div>
+          </div>
+          <div id="jjmSummaryView" style="display:none">
+            <div class="section-head" style="margin-top:12px">
+              <h2>SUMMARY — Outstanding &amp; Connection Status</h2>
+              <div class="filters">
+                <button class="export" id="jjmSummaryExportBtn" type="button">Export Summary XLSX</button>
+              </div>
+            </div>
+            <div id="jjmStatusSummary" class="jjm-status-wrap"></div>
           </div>
         </div>
       </div>
@@ -986,6 +1046,194 @@ body.mobile-view .rev-panes{grid-template-columns:1fr;gap:10px}
             <div class="hint margin" id="erpStoreHint"></div>
             <div id="erpStoreTable"></div>
           </div>
+        </div>
+      </div>
+      <div id="esuvidhaDataWrap" style="display:none">
+        <div class="section">
+          <div class="section-head">
+            <h2>AI e-Suvidha Performance Certificate</h2>
+            <div class="filters">
+              <button class="export" id="esDriveLoadBtn" type="button">↻ Load Drive Data</button>
+              <button class="export" id="esDriveSaveBtn" type="button">↻ Save to Drive</button>
+              <button class="export" id="esExportXlsxBtn" type="button">Export XLSX</button>
+              <button class="export" id="esExportCsvBtn" type="button">Export CSV Summary</button>
+            </div>
+          </div>
+          <div class="hint margin">APDCL · Clause 8 / Annexure-B · Meter Reading &amp; Response SLA Calculation · Letter No. APDCL/IPDS/e-suvidha/2025/05 dated 15.07.2025 · NIT No. APDCL/CGM(PP&amp;D)/AI-eSuvidha/2023/01 dated 29.11.2023 · Implementing agency: M/s Pragyaware Informatics Pvt. Ltd.</div>
+          <div class="hint margin" id="esHint"></div>
+          <div class="es-subtabs">
+            <button type="button" class="active" data-es-subtab="import"><span class="num">1</span> Import &amp; Calculate</button>
+            <button type="button" data-es-subtab="register"><span class="num">2</span> Circle Register</button>
+            <button type="button" data-es-subtab="certificate"><span class="num">3</span> Certificate</button>
+            <button type="button" data-es-subtab="guide"><span class="num">4</span> Workflow Guide</button>
+          </div>
+        </div>
+
+        <div id="esSubImport">
+          <div class="section">
+            <div class="section-head"><h2>ARMS-360 Report &amp; Circle Details</h2></div>
+            <div class="filters">
+              <input id="esImportFile" type="file" accept=".xlsx,.xlsm,.xls,.csv">
+              <button class="export" id="esImportBtn" type="button">Import Report</button>
+              <input id="esCircle" type="text" list="esCircleList" placeholder="Circle" style="min-width:170px">
+              <datalist id="esCircleList"></datalist>
+              <select id="esMonth" title="Month" style="min-width:130px"></select>
+              <input id="esYear" type="text" placeholder="Year" style="min-width:90px">
+            </div>
+            <div class="hint margin" id="esImportInfo">No report imported yet.</div>
+          </div>
+
+          <div class="section">
+            <div class="section-head"><h2>Reason-Column Breakdown (Step 6 &amp; 7)</h2><button class="export" id="esRulesBtn" type="button">Edit Reason Rules</button></div>
+            <div class="es-rules-panel" id="esRulesPanel">
+              <div class="hint">One keyword per line. Matching is case-insensitive and ignores hyphens.</div>
+              <div class="rev-panes" style="margin-top:8px">
+                <div class="rev-pane"><div class="hint">Meter Reading group (Y)</div><textarea id="esRulesMeter"></textarea></div>
+                <div class="rev-pane"><div class="hint">Response group (X)</div><textarea id="esRulesResponse"></textarea></div>
+              </div>
+              <div class="hint margin">Response keywords are checked first, then meter keywords; anything else is excluded.</div>
+              <div class="filters"><button class="export" id="esRulesSave" type="button">Save Rules</button><button class="export" id="esRulesCancel" type="button">Cancel</button></div>
+            </div>
+            <div id="esReasonTable"></div>
+          </div>
+
+          <div class="section">
+            <div class="section-head">
+              <h2>API Population Counts (auto-filled from report; editable)</h2>
+              <button class="export" id="esRecalcSamples" type="button">Compute 0.5% Samples (A, E)</button>
+            </div>
+            <div class="es-count-grid">
+              <div><label for="esCountY">Y - Meter readings fetched:</label><input id="esCountY" type="number" min="0" value="0"></div>
+              <div><label for="esCountA">A - 0.5% meter sample:</label><input id="esCountA" type="number" min="0" value="0"></div>
+              <div><label for="esCountB">B - Correct meter readings:</label><input id="esCountB" type="number" min="0" value="0"></div>
+              <div><label for="esCountX">X - Responses provided:</label><input id="esCountX" type="number" min="0" value="0"></div>
+              <div><label for="esCountE">E - 0.5% response sample:</label><input id="esCountE" type="number" min="0" value="0"></div>
+              <div><label for="esCountF">F - Correct responses:</label><input id="esCountF" type="number" min="0" value="0"></div>
+            </div>
+            <div class="hint margin" id="esCountsInfo"></div>
+          </div>
+
+          <div class="section">
+            <div class="section-head">
+              <h2>0.5% Random Sample Verification (optional; supports paper audit or in-app marking)</h2>
+              <div class="filters">
+                <span class="hint">Seed:</span>
+                <input id="esSeed" type="text" placeholder="blank = random" style="min-width:120px">
+                <button class="export" id="esDrawSampleBtn" type="button">Draw Random Sample</button>
+              </div>
+            </div>
+            <div class="hint margin" id="esSampleHint">Select rows in either sample table, then use its Correct / Incorrect buttons (or double-click a row to toggle).</div>
+            <div class="rev-panes">
+              <div class="rev-pane">
+                <div class="section-head"><h2>Meter Sample (A) - correct = B</h2></div>
+                <div id="esMeterSample"></div>
+                <div class="filters" style="margin-top:6px">
+                  <button class="export" data-es-mark="Correct" data-es-target="meter" type="button">Mark Correct</button>
+                  <button class="export" data-es-mark="Incorrect" data-es-target="meter" type="button">Mark Incorrect</button>
+                  <button class="export" data-es-select="meter" type="button">Select All</button>
+                </div>
+              </div>
+              <div class="rev-pane">
+                <div class="section-head"><h2>Response Sample (E) - correct = F</h2></div>
+                <div id="esResponseSample"></div>
+                <div class="filters" style="margin-top:6px">
+                  <button class="export" data-es-mark="Correct" data-es-target="response" type="button">Mark Correct</button>
+                  <button class="export" data-es-mark="Incorrect" data-es-target="response" type="button">Mark Incorrect</button>
+                  <button class="export" data-es-select="response" type="button">Select All</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="section-head"><h2>Calculated Success Percentages (Annexure-B)</h2></div>
+            <div class="kpis">
+              <div class="kpi"><div class="k-value" id="esCalcC">C (Meter Reading): 0.00%</div></div>
+              <div class="kpi"><div class="k-value" id="esCalcD">D (Response): 0.00%</div></div>
+              <div class="kpi blue"><div class="k-value" id="esCalcSla">SLA Success (Avg of C &amp; D): 0.00%</div></div>
+            </div>
+            <div class="hint margin" id="esValidation" style="margin-top:8px"></div>
+            <div class="hint">C = (B/A) * 100 &nbsp;|&nbsp; D = (F/E) * 100 &nbsp;|&nbsp; SLA = (C + D) / 2</div>
+            <div class="filters" style="margin-top:12px">
+              <button class="export" id="esResetImportBtn" type="button">Reset Editor</button>
+              <button class="export" id="esSaveRecordBtn" type="button">Save Circle Record</button>
+              <button class="export" id="esSaveCertBtn" type="button">Save &amp; Open Certificate</button>
+            </div>
+            <div class="hint margin" id="esImportStatus"></div>
+          </div>
+        </div>
+
+        <div id="esSubRegister" style="display:none">
+          <div class="section">
+            <div class="section-head"><h2>Final SLA Success Percentage (average of all circle certificates)</h2></div>
+            <div class="kpis"><div class="kpi blue"><div class="k-value" id="esFinalSla">0.00%</div><div class="k-sub" id="esFinalDetail">No circle records yet.</div></div></div>
+          </div>
+          <div class="section">
+            <div class="section-head">
+              <h2>Filter by billing month / year</h2>
+              <div class="filters">
+                <select id="esFilterMonth" title="Filter by month"></select>
+                <input id="esFilterYear" type="text" placeholder="All" value="All" style="min-width:100px">
+                <button class="export" id="esFilterApply" type="button">Apply</button>
+                <button class="export" id="esFilterClear" type="button">Clear</button>
+              </div>
+            </div>
+            <div id="esRegisterTable"></div>
+            <div class="filters" style="margin-top:12px">
+              <button class="export" id="esLoadEditBtn" type="button">Load into Editor</button>
+              <button class="export" id="esCertBtn" type="button">Open Certificate</button>
+              <button class="export" id="esDeleteBtn" type="button">Delete Selected</button>
+              <button class="export" id="esExportCsvBtn2" type="button" style="margin-left:auto">Export CSV Summary...</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="esSubCertificate" style="display:none">
+          <div class="section">
+            <div class="section-head"><h2>Certificate Signatory &amp; Attachment Details</h2></div>
+            <div class="filters">
+              <span class="hint">Bidder's name:</span>
+              <input id="esBidder" type="text" style="min-width:260px" value="M/s Pragyaware Informatics Pvt. Ltd.">
+              <span class="hint">Signature / Signatory:</span>
+              <input id="esSignature" type="text" style="min-width:160px">
+              <span class="hint">Date:</span>
+              <input id="esDate" type="text" style="min-width:120px">
+              <span class="hint">Official Seal / Stamp (image):</span>
+              <input id="esSealFile" type="file" accept="image/*">
+            </div>
+            <div class="hint margin" id="esCertInfo">No certificate loaded. Save a record in Tab 1 or double-click a row in Tab 2.</div>
+          </div>
+          <div class="section">
+            <div class="section-head"><h2>Annexure-B Preview</h2>
+              <div class="filters">
+                <button class="export" id="esRefreshCertBtn" type="button">Refresh Preview</button>
+                <button class="export" id="esPrintCertBtn" type="button">Export PDF / Print</button>
+                <button class="export" id="esExportDocxBtn" type="button">Export DOCX</button>
+                <button class="export" id="esExportHtmlBtn" type="button">Open Printable HTML</button>
+                <button class="export" id="esExportTxtBtn" type="button">Export TXT</button>
+              </div>
+            </div>
+            <div id="esCertificate"></div>
+          </div>
+        </div>
+
+        <div id="esSubGuide" style="display:none">
+          <div class="section">
+            <div class="section-head"><h2>Workflow &amp; Calculation Guide (source: APDCL letter + Annexure-B)</h2></div>
+            <div class="es-guide" id="esGuideText"></div>
+            <div class="hint margin" id="esGuideFooter"></div>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-head"><h2>Drive mapping &amp; Apps Script /exec URL</h2></div>
+          <p class="hint">Saved records map to the <a id="esFolderLink" href="https://drive.google.com/drive/folders/1jAUcSUQcXulosOhnBX5AOU0UNnwj2lPN" target="_blank" rel="noopener">E-SUVIDHA PERFORMANCE Drive folder</a> (<code>data/esuvidha_work.json</code>), mirroring <code>F:\OfflineCoding\E SUVIDHA PERFORMANCE\data\esuvidha_work.json</code>. Deploy the bundled <code>esuvidha_apps_script.gs</code> as a Web App (Execute as: Me · Access: Anyone) with access to that folder, then paste its <b>/exec</b> URL here to load and save records from any device.</p>
+          <div class="filters">
+            <input id="esEndpointInput" type="url" placeholder="https://script.google.com/macros/s/…/exec" style="min-width:420px">
+            <button class="export" id="esEndpointSave" type="button">Save URL</button>
+            <button class="export" id="esEndpointTest" type="button">Test &amp; Load</button>
+          </div>
+          <div class="hint margin" id="esEndpointStatus"></div>
         </div>
       </div>
     </section>
@@ -1182,7 +1430,8 @@ const FORMULA_ROWS = [
   {tab:'Outstanding',metric:'Connection / Meter',source:SRC_OUT,formula:'Source columns Connection Status and Meter Status.'},
   {tab:'Outstanding',metric:'Ageing amount floor / search / sort',source:SRC_OUT,formula:'Client-side filters on Outstanding amount, text search and ascending/descending amount sort.'},
   {tab:'Outstanding',metric:'GHOST / DUMMY feeders',source:SRC_OUT,formula:'Feeders named GHOST or DUMMY are unchecked by default in the consumer table filter.'},
-  {tab:'Data',metric:'JJM POST PAID / PREPAID',source:'JJM 1bIQJxLwGQEPJq_30Z3vy0vXKmmhCBLAI / billingPaymentStatus 1idS1fCbKUdd8AmimYT8F87y11ZoIHuQN / prepaidConsumers 1u668H7QZqlyNmyx_3vEKG-VTU0PlLsTj',formula:'Only Consumer No is taken from JJM lists. POST PAID when found in billingPaymentStatus; PREPAID when found in prepaidConsumers; NOT FOUND otherwise. Exports always carry all columns in a single bordered sheet.'}
+  {tab:'Data',metric:'JJM POST PAID / PREPAID',source:'JJM 1bIQJxLwGQEPJq_30Z3vy0vXKmmhCBLAI / billingPaymentStatus 1idS1fCbKUdd8AmimYT8F87y11ZoIHuQN / prepaidConsumers 1u668H7QZqlyNmyx_3vEKG-VTU0PlLsTj',formula:'Only Consumer No is taken from JJM lists. POST PAID when found in billingPaymentStatus; PREPAID when found in prepaidConsumers; NOT FOUND otherwise. Exports always carry all columns in a single bordered sheet.'},
+  {tab:'Data',metric:'E-SUVIDHA PERFORMANCE',source:'Local F:\\OfflineCoding\\E SUVIDHA PERFORMANCE → Drive folder 1jAUcSUQcXulosOhnBX5AOU0UNnwj2lPN (data/esuvidha_work.json)',formula:'Annexure-B / Clause 8: Reason group Meter Reading (Y) = Edited-Correct Fetch + No Change; Response (X) = No Fetch + Defective + Inaccessible. A = 0.5% sample of Y, B = correct among A, C = (B/A)*100; E = 0.5% sample of X, F = correct among E, D = (F/E)*100; Circle SLA = (C+D)/2; Final SLA = average across circle certificates.'}
 ];
 let storedAdmin = false;
 try { storedAdmin = sessionStorage.getItem('edAdmin') === '1'; } catch (e) {}
@@ -2638,7 +2887,9 @@ function renderPendingData(){
   const container=$("#pendingTable");
   if(container) container.innerHTML=html;
   const title=$("#pendingTableTitle"); if(title) title.textContent = "PENDING SERVICE CONNECTION - STATUS WISE";
-  if(wrap) wrap.style.setProperty("display","block","important");
+  if(!S.dataSection || !['pendingDataWrap','smartDataWrap','jjmDataWrap','erpDataWrap','esuvidhaDataWrap'].includes(S.dataSection)){
+    showDataOnly('pendingDataWrap');
+  }
   setPendingStatus("Unlocked. Showing "+rows.length+" record(s), grouped status-wise.");
 }
 function unlockPendingData(){
@@ -2656,7 +2907,8 @@ function unlockPendingData(){
   renderPendingData();
 }
 function showDataOnly(id){
-  ['pendingDataWrap','smartDataWrap','jjmDataWrap','erpDataWrap'].forEach(w=>{
+  S.dataSection=id;
+  ['pendingDataWrap','smartDataWrap','jjmDataWrap','erpDataWrap','esuvidhaDataWrap'].forEach(w=>{
     const el=document.getElementById(w);
     if(el) el.style.setProperty("display", w===id?"block":"none","important");
   });
@@ -2755,6 +3007,7 @@ function renderJjmTable(){
     fmt(pre.count)+' PREPAID · '+fmt(other.count)+' not found');
   ddButtonLabel('ddJjmPostColsBtn','Columns',selectedValues('jjmPostCols',postCols),postCols,v=>v);
   ddButtonLabel('ddJjmPreColsBtn','Columns',selectedValues('jjmPreCols',preCols),preCols,v=>v);
+  renderJjmStatusSummary();
 }
 function jjmExportSheet(rows, cols){
   const headers=['SL No'].concat(cols);
@@ -2877,11 +3130,129 @@ function jjmSummarySheetXml(){
   <mergeCells count="${merges.length}">${merges.map(ref=>`<mergeCell ref="${ref}"/>`).join('')}</mergeCells>
 </worksheet>`;
 }
+function jjmSummaryDate(){
+  const raw=String((DATA&&DATA.as_on_date)||'');
+  const m=raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? m[3]+'.'+m[2]+'.'+m[1] : raw;
+}
+function jjmStatusNum(v){
+  const n=Number(String(v==null?'':v).replace(/,/g,'').replace(/[^\d.\-]/g,''));
+  return Number.isFinite(n)?n:0;
+}
+function jjmStatusSummaryData(){
+  const rows=jjmRows(), esds=orderedEsds(DATA.esds);
+  const statusOf=r=>String(r['Connection Status']||r['Disconnection State']||'').trim().toUpperCase();
+  const line=esd=>{
+    const all=rows.filter(r=>String(r.ESD||'')===esd);
+    const pre=all.filter(r=>r.Segment==='PREPAID');
+    const post=all.filter(r=>r.Segment==='POST PAID');
+    const cnt=(list,st)=>list.filter(r=>statusOf(r)===st).length;
+    const recharge=Math.round(pre.reduce((s,r)=>{ const v=jjmStatusNum(r['Remaining Amount']); return s+(v<0?-v:0); },0));
+    const outstanding=Math.round(post.reduce((s,r)=>s+jjmStatusNum(r['Outstanding']),0));
+    return {esd,total:all.length,prepaid:pre.length,postpaid:post.length,
+      preRunning:cnt(pre,'RUNNING'),preTdc:cnt(pre,'TDC'),
+      postRunning:cnt(post,'RUNNING'),postTdc:cnt(post,'TDC'),recharge,outstanding};
+  };
+  const lines=esds.map(line);
+  const keys=['total','prepaid','postpaid','preRunning','preTdc','postRunning','postTdc','recharge','outstanding'];
+  const total={esd:'Total'};
+  keys.forEach(k=>{ total[k]=lines.reduce((s,l)=>s+l[k],0); });
+  return {
+    title:'Outstanding & Connection Status of JJM Consumers under CHED as on '+jjmSummaryDate(),
+    note:'Note: 1) Current Recharge Due means the amount of the current negative balance that needs to be recharged',
+    lines:lines.concat([total]),
+    cols:[['Total Nos of JM Consumers','total'],['Prepaid','prepaid'],['Post Paid','postpaid'],
+      ['Running','preRunning'],['TDC','preTdc'],['Running','postRunning'],['TDC','postTdc'],
+      ['Current Recharge Due (Pre Paid)','recharge'],['Outstanding Amount (Post Paid)','outstanding']]
+  };
+}
+function renderJjmStatusSummary(){
+  const host=$('#jjmStatusSummary'); if(!host) return;
+  const s=jjmStatusSummaryData();
+  host.innerHTML=`<div class="jjm-status-title">${_xlsxEsc(s.title)}</div>`+
+    `<table class="jjm-status"><thead><tr>`+
+    `<th rowspan="2">Sl. No.</th><th rowspan="2">Electrical Sub Division</th>`+
+    `<th rowspan="2">Total Nos of JM Consumers</th><th rowspan="2">Prepaid</th><th rowspan="2">Post Paid</th>`+
+    `<th colspan="2" class="group">Connection Status (Prepaid)</th>`+
+    `<th colspan="2" class="group">Connection Status (Postpaid)</th>`+
+    `<th rowspan="2">Current Recharge Due (Pre Paid)</th><th rowspan="2">Outstanding Amount (Post Paid)</th>`+
+    `</tr><tr><th>Running</th><th>TDC</th><th>Running</th><th>TDC</th></tr></thead><tbody>`+
+    s.lines.map((l,i)=>`<tr class="${l.esd==='Total'?'total':''}"><td>${l.esd==='Total'?'':i+1}</td>`+
+      `<td class="esd">${_xlsxEsc(l.esd==='Total'?'Total':(l.esd.charAt(0)+l.esd.slice(1).toLowerCase()))}</td>`+
+      s.cols.map(c=>`<td>${fmt(l[c[1]])}</td>`).join('')+'</tr>').join('')+
+    `</tbody></table><div class="jjm-status-note">${_xlsxEsc(s.note)}</div>`;
+}
+function setJjmView(view){
+  const dataView=$('#jjmDataView'), sumView=$('#jjmSummaryView');
+  if(dataView) dataView.style.display=view==='summary'?'none':'';
+  if(sumView){ sumView.style.display=view==='summary'?'block':'none'; if(view==='summary') renderJjmStatusSummary(); }
+  document.querySelectorAll('#jjmViewTabs button').forEach(b=>{
+    b.classList.toggle('active',b.getAttribute('data-jjm-view')===view);
+  });
+}
+function jjmStatusSummarySheetXml(){
+  // Exact "Outstanding & Connection Status of JJM Consumers" summary tab (additional to SUMMARY).
+  const s=jjmStatusSummaryData(), colCount=11, lastCol=_xlsxCol(colCount);
+  const cell=(v,st)=>({v:v==null?'':String(v),s:st==null?2:st});
+  const num=(v,st)=>({v:Number(v)||0,s:st==null?6:st,num:true});
+  const h=t=>cell(t,1);
+  const spec=[], merges=[];
+  const add=(cells,h)=>spec.push({cells:cells||[],h:h||20});
+  add([cell(s.title,5)],32); merges.push('A1:'+lastCol+'1');
+  add([h('Sl. No.'),h('Electrical Sub Division'),h('Total Nos of JM Consumers'),
+    h('Prepaid'),h('Post Paid'),h('Connection Status (Prepaid)'),null,
+    h('Connection Status (Postpaid)'),null,
+    h('Current Recharge Due (Pre Paid)'),h('Outstanding Amount (Post Paid)')],28);
+  merges.push('A2:A3','B2:B3','C2:C3','D2:D3','E2:E3','F2:G2','H2:I2','J2:J3','K2:K3');
+  add([null,null,null,null,null,h('Running'),h('TDC'),h('Running'),h('TDC'),null,null],24);
+  s.lines.forEach((l,i)=>{
+    const isTotal=l.esd==='Total', st=isTotal?6:2;
+    add([isTotal?cell('',6):num(i+1,2),
+      cell(isTotal?'Total':(l.esd.charAt(0)+l.esd.slice(1).toLowerCase()),st),
+      num(l.total,st),num(l.prepaid,st),num(l.postpaid,st),
+      num(l.preRunning,st),num(l.preTdc,st),num(l.postRunning,st),num(l.postTdc,st),
+      num(l.recharge,st),num(l.outstanding,st)],isTotal?23:21);
+  });
+  add([]);
+  add([cell(s.note,2)],20);
+  merges.push('A'+spec.length+':'+lastCol+spec.length);
+  const widths=Array.from({length:colCount},(_,i)=>{
+    let w=9;
+    spec.forEach(r=>{ if(r.cells[i]) w=Math.max(w,String(r.cells[i].v).length+2); });
+    return Math.min(44,Math.max(10,w));
+  });
+  const cols='<cols>'+widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" bestFit="1" customWidth="1"/>`).join('')+'</cols>';
+  const xmlRows=spec.map((r,i)=>{
+    const rn=i+1;
+    return `<row r="${rn}" ht="${r.h}" customHeight="1">`+r.cells.map((c,ci)=>{
+      if(!c) return '';
+      const ref=_xlsxCol(ci+1)+rn;
+      return c.num ? `<c r="${ref}" s="${c.s}"><v>${c.v}</v></c>`
+        : `<c r="${ref}" t="inlineStr" s="${c.s}"><is><t>${_xlsxEsc(c.v)}</t></is></c>`;
+    }).join('')+'</row>';
+  }).join('');
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <dimension ref="A1:${lastCol}${spec.length}"/>
+  <sheetViews><sheetView workbookViewId="0"><pane ySplit="3" topLeftCell="A4" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
+  <sheetFormatPr defaultRowHeight="18"/>
+  ${cols}
+  <sheetData>${xmlRows}</sheetData>
+  <mergeCells count="${merges.length}">${merges.map(ref=>`<mergeCell ref="${ref}"/>`).join('')}</mergeCells>
+</worksheet>`;
+}
+function exportJjmStatusSummary(){
+  xlsDownload('JJM_STATUS_SUMMARY.xlsx',[{name:'STATUS SUMMARY',xml:jjmStatusSummarySheetXml()}]);
+  setPendingStatus('Exported Outstanding & Connection Status of JJM Consumers as a bordered tab.');
+}
 function exportJjmEsds(esds, fileName, withSummary){
   const sheets=esds.map(e=>({name:e,xml:jjmExportSheetXml(e)}));
-  if(withSummary!==false) sheets.push({name:'SUMMARY',xml:jjmSummarySheetXml()});
+  if(withSummary!==false){
+    sheets.push({name:'SUMMARY',xml:jjmSummarySheetXml()});
+    sheets.push({name:'STATUS SUMMARY',xml:jjmStatusSummarySheetXml()});
+  }
   xlsDownload(fileName, sheets);
-  setPendingStatus('Exported '+esds.join(' & ')+' JJM data'+(withSummary?' + SUMMARY':'')+
+  setPendingStatus('Exported '+esds.join(' & ')+' JJM data'+(withSummary?' + SUMMARY + STATUS SUMMARY':'')+
     ' · 1st segment POST PAID, 2nd segment PREPAID.');
 }
 function exportJjmFourTabs(){
@@ -2892,6 +3263,7 @@ function exportJjmFourTabs(){
     sheets.push({name:e+' PREPAID',xml:jjmExportSheetXml(e,'PREPAID')});
   });
   sheets.push({name:'SUMMARY',xml:jjmSummarySheetXml()});
+  sheets.push({name:'STATUS SUMMARY',xml:jjmStatusSummarySheetXml()});
   xlsDownload('JJM_4_TABS.xlsx', sheets);
   setPendingStatus('Exported '+sheets.map(s=>s.name).join(', ')+' as separate bordered tabs.');
 }
@@ -2922,6 +3294,7 @@ function processJjmData(){
   saveUiState();
   renderJjmTable();
   showDataOnly('jjmDataWrap');
+  setJjmView('data');
   setPendingStatus("JJM data loaded · POST PAID and PREPAID segments.");
 }
 function erpData(){ return (DATA && DATA.erp) || {}; }
@@ -3184,6 +3557,1144 @@ function exportPendingXls(){
   setPendingStatus("Exported "+made.map(f=>f.name+" ("+f.count+" records, "+f.tabs+" status tabs + ALL STATUS)").join("; ")+".");
 }
 
+// ---- 5. E-SUVIDHA PERFORMANCE (faithful port of F:\OfflineCoding\E SUVIDHA PERFORMANCE) -----------
+const ES_FOLDER_ID = '1jAUcSUQcXulosOhnBX5AOU0UNnwj2lPN';
+const ES_LOCAL_KEY = 'edEsuvidhaLocal';
+const ES_ENDPOINT_KEY = 'edEsuvidhaEndpoint';
+const ES_DEFAULT_RULES = {
+  meter_keywords: ['edited-correct fetch', 'edited correct fetch', 'no change'],
+  response_keywords: ['no fetch', 'defective', 'inaccessible']
+};
+const ES_BIDDER_DEFAULT = 'M/s Pragyaware Informatics Pvt. Ltd.';
+const ES_MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const ES_POP_LABEL = {meter:'Meter Reading (Y)', response:'Response (X)', other:'Excluded / Other'};
+const ES_GUIDE = `APDCL AI e-Suvidha - Performance Certificate Workflow
+Reference: Letter No. APDCL/IPDS/e-suvidha/2025/05 dated 15.07.2025
+NIT No. APDCL/CGM(PP&D)/AI-eSuvidha/2023/01 dated 29.11.2023
+Implementing Agency: M/s Pragyaware Informatics Pvt. Ltd.
+
+WHY THIS CERTIFICATE IS REQUIRED
+Each Circle Office must compute and verify its success percentage as per Clause 8
+(Desired Specifications and Workflow) of the RFP and submit a duly filled
+Performance Certificate (Annexure-B) from January 2025 onwards along with sample
+data when M/s Pragyaware submits monthly invoices.
+The final Service Level Agreement (SLA) success percentage is the average of the
+success percentages received from all circles.
+
+STEPS TO DOWNLOAD THE AI REPORT (ARMS-360)
+1. Login to the "ARMS-360 dashboard" (apdclrms.com).
+2. In the left-hand side menu, navigate to "AI E-suvidha".
+3. Under the sub-menu, select "AI E-suvidha Details".
+4. Select the Circle, Sub-division, "Month" and "Year" from the drop-down menus,
+   then click "Show Report". (Report data is available for the last three months only.)
+5. In the report section, download the report as "Excel".
+6. In the Excel report, use the "Reason" column filter to choose the corresponding reasons.
+7. Reason groups:
+   a. Meter Reading Success Percentage:
+      I.   Edited-Correct Fetch
+      II.  No-Change
+   b. Response Success Percentage:
+      I.   No-Fetch
+      II.  Defective
+      III. Inaccessible
+8. Count the filtered rows from 7.a as total meter readings fetched through the API (Y),
+   and from 7.b as total responses provided through the API (X).
+9. Compute the success percentage as specified in Annexure-B (below).
+
+ANNEXURE-B CALCULATION
+A. Meter Reading Success Percentage (C):
+   Y = Total meter readings fetched through the API
+   A = 0.5% of randomly selected meter readings from Y
+   B = Total correct meter readings matching the actual readings of A
+   C = (B / A) * 100
+
+B. Response Success Percentage (D):
+   X = Total responses provided through the API
+   E = 0.5% of randomly selected responses from X
+   F = Total correct responses matching the actual meter reading of A
+   D = (F / E) * 100
+
+C. Overall Success Percentage for SLA:
+   Success Percentage = (C + D) / 2
+
+The certificate is furnished for submitting invoices; the signatory assures the
+accuracy of the provided information and fills in Signature, Date, Circle name,
+and Official Seal/Stamp.
+
+HOW TO USE THIS APP
+Tab 1 - Import & Calculate:
+   Import the downloaded Excel/CSV report. The app detects the "Reason" column,
+   counts Y and X using the default keyword rules (which can be edited), computes
+   the 0.5% sample sizes A and E, and can draw a reproducible random sample so
+   each sampled row can be marked Correct / Incorrect to derive B and F.
+   You may also enter A, B, E, F manually if verification was done on paper.
+   Save the result as a Circle Record (adds/updates the register).
+Tab 2 - Circle Register:
+   View all circle certificates, filter by billing month/year, see the final SLA
+   (simple average across circles), load a record back into the editor, and
+   export a consolidated CSV summary.
+Tab 3 - Certificate:
+   Preview the Annexure-B certificate, add signatory name / date / seal image,
+   and export to DOCX, PDF, printable HTML, or TXT.
+Tab 4 - Workflow Guide:
+   This reference.
+
+NOTES
+* Reasons other than the two meter groups and three response groups (for example
+  "Edited-Incorrect Fetch by AI" or "Mechanical Meter") are excluded from Y and X
+  and listed in the Reason Breakdown for transparency.
+* Sample size uses ceil(0.5% of population), with a minimum of 1 when the
+  population is non-zero. You can override A and E manually if required.
+* All data is stored locally in data/esuvidha_work.json (no internet required).`;
+
+let ES_INITIALISED = false;
+let ES_STATE = {records:[], rules:JSON.parse(JSON.stringify(ES_DEFAULT_RULES)), last_circle:''};
+let ES_ENDPOINT = '';
+let ES_IMPORT = null;
+let ES_EDIT_ID = '';
+let ES_SELECTED = {};
+let ES_SEL = {meter:new Set(), response:new Set()};
+let ES_FILTER = {month:'All', year:''};
+let ES_CERT_REC = null;
+let ES_SEAL_DATA = '';
+let ES_SEAL_NAME = '';
+let ES_SUBTAB = 'import';
+let ES_SORT = {col:'', desc:false};
+let ES_JSONP_SEQ = 0;
+
+function esPct(v){ return (Number(v)||0).toFixed(2)+'%'; }
+function esCalc(r){
+  const a=Number(r.a)||0, b=Number(r.b)||0, e=Number(r.e)||0, f=Number(r.f)||0;
+  const c=a>0?(b/a)*100:0, d=e>0?(f/e)*100:0;
+  return {c, d, sla:(c+d)/2};
+}
+function esPlainState(){
+  return {
+    records: ES_STATE.records.map(r=>({
+      id:String(r.id||''), circle:String(r.circle||''), month:String(r.month||''), year:String(r.year||''),
+      bidder:String(r.bidder||ES_BIDDER_DEFAULT), y:Number(r.y)||0, a:Number(r.a)||0, b:Number(r.b)||0,
+      x:Number(r.x)||0, e:Number(r.e)||0, f:Number(r.f)||0,
+      signature:String(r.signature||''), date:String(r.date||''), seal_path:String(r.seal_path||''),
+      notes:String(r.notes||''), source_file:String(r.source_file||''),
+      sample_decisions:Object.assign({},r.sample_decisions||{})
+    })),
+    rules:{meter_keywords:(ES_STATE.rules.meter_keywords||[]).slice(),
+           response_keywords:(ES_STATE.rules.response_keywords||[]).slice()},
+    last_circle:String(ES_STATE.last_circle||'')
+  };
+}
+function esNormaliseState(raw){
+  raw = raw && typeof raw==='object' ? raw : {};
+  const rules = raw.rules && typeof raw.rules==='object' ? raw.rules : {};
+  const records = (Array.isArray(raw.records)?raw.records:[]).map(r=>Object.assign({
+    id:String(r.id||''), circle:String(r.circle||''), month:String(r.month||''), year:String(r.year||''),
+    bidder:String(r.bidder||ES_BIDDER_DEFAULT), y:Number(r.y)||0, a:Number(r.a)||0, b:Number(r.b)||0,
+    x:Number(r.x)||0, e:Number(r.e)||0, f:Number(r.f)||0,
+    signature:String(r.signature||''), date:String(r.date||''), seal_path:String(r.seal_path||''),
+    notes:String(r.notes||''), source_file:String(r.source_file||''),
+    sample_decisions:Object.assign({},r.sample_decisions||{})
+  }, esCalc(r)));
+  return {
+    records,
+    rules:{
+      meter_keywords: Array.isArray(rules.meter_keywords)&&rules.meter_keywords.length ? rules.meter_keywords.slice() : ES_DEFAULT_RULES.meter_keywords.slice(),
+      response_keywords: Array.isArray(rules.response_keywords)&&rules.response_keywords.length ? rules.response_keywords.slice() : ES_DEFAULT_RULES.response_keywords.slice()
+    },
+    last_circle:String(raw.last_circle||'')
+  };
+}
+function esInitState(){
+  if(ES_INITIALISED) return;
+  ES_INITIALISED = true;
+  try{ ES_ENDPOINT = localStorage.getItem(ES_ENDPOINT_KEY)||''; }catch(e){}
+  const drive=(DATA&&DATA.esuvidha)||{};
+  let state=esNormaliseState({records:drive.records||[], rules:drive.rules||ES_DEFAULT_RULES, last_circle:drive.last_circle||''});
+  try{
+    const saved=JSON.parse(localStorage.getItem(ES_LOCAL_KEY)||'null');
+    if(saved && Array.isArray(saved.records)){
+      const localTs=Date.parse(saved.updated_at||'')||0;
+      const driveTs=Date.parse(drive.updated_at||'')||0;
+      if(localTs>=driveTs || !state.records.length) state=esNormaliseState(saved);
+    }
+  }catch(e){}
+  ES_STATE=state;
+  if(DATA) DATA.esuvidha=Object.assign({},drive,esPlainState());
+  const ep=$('#esEndpointInput'); if(ep) ep.value=ES_ENDPOINT;
+  const link=$('#esFolderLink'); if(link && drive.folder_url) link.href=drive.folder_url;
+  const gt=$('#esGuideText'); if(gt) gt.textContent=ES_GUIDE;
+  const gf=$('#esGuideFooter'); if(gf) gf.textContent='Default Reason rules -> Meter (Y): '+ES_DEFAULT_RULES.meter_keywords.join(', ')+'   |   Response (X): '+ES_DEFAULT_RULES.response_keywords.join(', ');
+  fillSelect('esMonth',[{v:'',t:''}].concat(ES_MONTHS.map(m=>({v:m,t:m}))),'');
+  const ed=String(($('#esDate')||{}).value||'').trim();
+  if(!ed){ const now=new Date(); $('#esDate').value=String(now.getDate()).padStart(2,'0')+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+now.getFullYear(); }
+}
+function esSaveLocal(){
+  ES_STATE=esNormaliseState(esPlainState());
+  const ts=new Date().toISOString();
+  try{ localStorage.setItem(ES_LOCAL_KEY, JSON.stringify(Object.assign({updated_at:ts}, esPlainState()))); }catch(e){}
+  if(DATA) DATA.esuvidha=Object.assign({},DATA.esuvidha||{},esPlainState(),{updated_at:ts});
+}
+function esStatus(msg,bad){ const el=$('#esEndpointStatus'); if(el){ el.textContent=msg||''; el.style.color=bad?'#b42318':''; } }
+function esImportStatus(msg,bad){ const el=$('#esImportStatus'); if(el){ el.textContent=msg||''; el.style.color=bad?'#b42318':''; } }
+function esNormalise(text){
+  if(text==null) return '';
+  return String(text).replace(/[_\-\u2013\u2014\r\n]/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
+}
+function esRules(){
+  return {
+    meter_keywords:(ES_STATE.rules&&ES_STATE.rules.meter_keywords)||ES_DEFAULT_RULES.meter_keywords,
+    response_keywords:(ES_STATE.rules&&ES_STATE.rules.response_keywords)||ES_DEFAULT_RULES.response_keywords
+  };
+}
+function esClassifyReason(reason, rules){
+  const val=esNormalise(reason);
+  if(!val) return 'other';
+  const rr=rules||esRules();
+  for(const k of (rr.response_keywords||[])){ if(esNormalise(k) && val.includes(esNormalise(k))) return 'response'; }
+  for(const k of (rr.meter_keywords||[])){ if(esNormalise(k) && val.includes(esNormalise(k))) return 'meter'; }
+  return 'other';
+}
+function esSampleSize(total, rate){ return total<=0 ? 0 : Math.max(1, Math.ceil(total*(rate==null?0.005:rate))); }
+function esDisplay(v){
+  if(v==null || v==='') return '';
+  if(typeof v==='number' && isFinite(v) && Math.abs(v)<1e16 && Number.isInteger(v)) return String(v);
+  return String(v).replace(/\r/g,' ').replace(/\n/g,' ').trim();
+}
+function esCleanCell(v){
+  if(v==null) return '';
+  if(typeof v==='number' && isFinite(v) && Number.isInteger(v) && Math.abs(v)<1e16) return String(v);
+  return typeof v==='string' ? v.replace(/\u00a0/g,' ').trim() : v;
+}
+function esBuildHeaders(headerRows){
+  const width=Math.max(0, ...headerRows.map(r=>r.length));
+  const cols=[];
+  for(let i=0;i<width;i++){
+    const parts=[];
+    headerRows.forEach(row=>{
+      if(i<row.length){ const t=esDisplay(row[i]).replace(/\n/g,' ').trim(); if(t && parts.indexOf(t)<0) parts.push(t); }
+    });
+    cols.push(parts.length?parts.join(' / '):('Column '+(i+1)));
+  }
+  const seen={};
+  return cols.map(label=>{ seen[label]=(seen[label]||0)+1; return seen[label]===1?label:(label+' ('+seen[label]+')'); });
+}
+function esFindHeaderRow(rawRows){
+  for(let i=0;i<Math.min(20,rawRows.length);i++){ if((rawRows[i]||[]).some(c=>esNormalise(c)==='reason')) return i; }
+  for(let i=0;i<Math.min(20,rawRows.length);i++){ if((rawRows[i]||[]).some(c=>esNormalise(c).includes('reason'))) return i; }
+  return 0;
+}
+function esTableToResult(rawRows, sourceFile, sheetName){
+  if(!rawRows || !rawRows.length) throw new Error('The selected file is empty.');
+  const idx=esFindHeaderRow(rawRows);
+  const first=rawRows[idx]||[];
+  let headers;
+  if(idx>0){
+    const prev=rawRows[idx-1]||[];
+    headers=prev.filter(c=>esDisplay(c)).length>=2 ? esBuildHeaders([prev,first]) : esBuildHeaders([first]);
+  } else headers=esBuildHeaders([first]);
+  const rows=[];
+  for(let rn=idx+1;rn<rawRows.length;rn++){
+    const raw=rawRows[rn]||[];
+    if(!raw.some(c=>esDisplay(c)!=='')) continue;
+    const rec={__row__:rn+1};
+    headers.forEach((h,ci)=>{ rec[h]=esDisplay(esCleanCell(ci<raw.length?raw[ci]:'')); });
+    rows.push(rec);
+  }
+  const reasonColumn=headers.find(h=>esNormalise(h)==='reason') || headers.find(h=>esNormalise(h).includes('reason')) || '';
+  return {source_file:sourceFile, sheet_name:sheetName||'', headers, rows, header_row:idx+1, reason_column:reasonColumn};
+}
+function esParseCsv(text){
+  text=String(text||'').replace(/^\ufeff/,'');
+  const rows=[]; let row=[], cell='', inQ=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(inQ){
+      if(c==='"'){ if(text[i+1]==='"'){ cell+='"'; i++; } else inQ=false; }
+      else cell+=c;
+    } else if(c==='"'){ inQ=true; }
+    else if(c===','){ row.push(cell); cell=''; }
+    else if(c==='\r'){ if(text[i+1]==='\n') i++; row.push(cell); rows.push(row); row=[]; cell=''; }
+    else if(c==='\n'){ row.push(cell); rows.push(row); row=[]; cell=''; }
+    else cell+=c;
+  }
+  if(cell!=='' || row.length){ row.push(cell); rows.push(row); }
+  return rows;
+}
+function esClassifyRows(rows, rules, reasonColumn){
+  const rr=rules||esRules();
+  const groups={meter:[],response:[],other:[]};
+  const reason_counts={meter:{},response:{},other:{}};
+  let col=null;
+  if(rows.length){
+    for(const key of Object.keys(rows[0])){ if(esNormalise(key)===esNormalise(reasonColumn||'Reason')){ col=key; break; } }
+    if(col==null) col=Object.keys(rows[0]).find(k=>esNormalise(k).includes('reason'))||null;
+  }
+  rows.forEach(row=>{
+    let reason, category;
+    if(col==null){ category='other'; reason='(no Reason column)'; }
+    else{
+      reason=String(row[col]||'').trim()||'(blank)';
+      category=esClassifyReason(reason, rr);
+    }
+    groups[category].push(row);
+    reason_counts[category][reason]=(reason_counts[category][reason]||0)+1;
+  });
+  return {groups, reason_counts, y:groups.meter.length, x:groups.response.length, other:groups.other.length, reason_column:col};
+}
+
+// SHA-1 and MT19937 ported from Python core/logic.py so row keys and seeded
+// random samples reproduce the original desktop app exactly.
+function esSha1Hex(str){
+  const bytes=new TextEncoder().encode(str);
+  const ml=bytes.length*8;
+  const padLen=((bytes.length+1+8+63)&~63);
+  const b=new Uint8Array(padLen);
+  b.set(bytes); b[bytes.length]=0x80;
+  const dv=new DataView(b.buffer);
+  dv.setUint32(padLen-8,Math.floor(ml/0x100000000));
+  dv.setUint32(padLen-4,ml>>>0);
+  let h0=0x67452301,h1=0xEFCDAB89,h2=0x98BADCFE,h3=0x10325476,h4=0xC3D2E1F0;
+  const w=new Uint32Array(80);
+  for(let off=0;off<padLen;off+=64){
+    for(let i=0;i<16;i++) w[i]=dv.getUint32(off+i*4);
+    for(let i=16;i<80;i++){ const x=w[i-3]^w[i-8]^w[i-14]^w[i-16]; w[i]=(x<<1)|(x>>>31); }
+    let a=h0,b=h1,c=h2,d=h3,e=h4;
+    for(let i=0;i<80;i++){
+      let f,k;
+      if(i<20){ f=(b&c)|((~b)&d); k=0x5A827999; }
+      else if(i<40){ f=b^c^d; k=0x6ED9EBA1; }
+      else if(i<60){ f=(b&c)|(b&d)|(c&d); k=0x8F1BBCDC; }
+      else { f=b^c^d; k=0xCA62C1D6; }
+      const t=(((a<<5)|(a>>>27))+f+e+k+w[i])>>>0;
+      e=d; d=c; c=(b<<30)|(b>>>2); b=a; a=t;
+    }
+    h0=(h0+a)>>>0; h1=(h1+b)>>>0; h2=(h2+c)>>>0; h3=(h3+d)>>>0; h4=(h4+e)>>>0;
+  }
+  return [h0,h1,h2,h3,h4].map(x=>x.toString(16).padStart(8,'0')).join('');
+}
+function esRowKey(row,index){
+  const keys=Object.keys(row).filter(k=>esNormalise(k)!=='image').sort();
+  const pyJson='{'+keys.map(k=>JSON.stringify(k)+': '+JSON.stringify(String(row[k]))).join(', ')+'}';
+  return index+':'+esSha1Hex(pyJson).slice(0,12);
+}
+function esMtInitByArray(key){
+  const mt=new Uint32Array(624);
+  mt[0]=19650218>>>0;
+  for(let i=1;i<624;i++) mt[i]=(Math.imul(1812433253,mt[i-1]^(mt[i-1]>>>30))+i)>>>0;
+  let i=1,j=0;
+  for(let k=Math.max(624,key.length);k>0;k--){
+    mt[i]=((mt[i]^Math.imul(mt[i-1]^(mt[i-1]>>>30),1664525))+key[j]+j)>>>0;
+    i++; j++;
+    if(i>=624){ mt[0]=mt[623]; i=1; }
+    if(j>=key.length) j=0;
+  }
+  for(let k=623;k>0;k--){
+    mt[i]=((mt[i]^Math.imul(mt[i-1]^(mt[i-1]>>>30),1566083941))-i)>>>0;
+    i++;
+    if(i>=624){ mt[0]=mt[623]; i=1; }
+  }
+  mt[0]=0x80000000>>>0;
+  return {mt, index:624};
+}
+function esMtNext(st){
+  const mt=st.mt;
+  if(st.index>=624){
+    for(let i=0;i<624;i++){
+      const y=(mt[i]&0x80000000)|(mt[(i+1)%624]&0x7fffffff);
+      mt[i]=mt[(i+397)%624]^(y>>>1)^((y&1)?0x9908b0df:0);
+    }
+    st.index=0;
+  }
+  let y=mt[st.index++];
+  y^=y>>>11; y^=(y<<7)&0x9d2c5680; y^=(y<<15)&0xefc60000; y^=y>>>18;
+  return y>>>0;
+}
+function esMtRandbelow(st,n){
+  if(n<=1) return 0;
+  const k=32-Math.clz32(n);
+  while(true){
+    const r=(k===32)?esMtNext(st):(esMtNext(st)>>>(32-k));
+    if(r<n) return r;
+  }
+}
+function esDrawSample(rows,count,seed,startIndex){
+  const k=Math.min(count,rows.length);
+  const n=rows.length;
+  if(k<=0 || n<=0) return [];
+  const st=(seed==null)?null:esMtInitByArray((()=>{
+    let a=Math.abs(Math.trunc(seed));
+    const key=[];
+    do{ key.push(a>>>0); a=Math.floor(a/0x100000000); }while(a>0);
+    return key;
+  })());
+  const randbelow=m=>(st?esMtRandbelow(st,m):Math.floor(Math.random()*m));
+  const picked=[];
+  if(n<=21){
+    const pool=Array.from({length:n},(_,i)=>i);
+    for(let i=0;i<k;i++){
+      const j=randbelow(n-i);
+      picked.push(pool[j]);
+      pool[j]=pool[n-i-1];
+    }
+  } else {
+    const selected=new Set();
+    for(let i=0;i<k;i++){
+      let j=randbelow(n);
+      while(selected.has(j)) j=randbelow(n);
+      selected.add(j);
+      picked.push(j);
+    }
+  }
+  return picked.map(i=>{
+    const index=(startIndex||0)+i;
+    return {key:esRowKey(rows[i],index), row:rows[i], index};
+  });
+}
+function esNewId(){
+  let s='';
+  try{
+    const arr=new Uint8Array(6);
+    (window.crypto||window.msCrypto).getRandomValues(arr);
+    s=Array.from(arr).map(b=>b.toString(16).padStart(2,'0')).join('');
+  }catch(e){ s=Date.now().toString(16)+Math.floor(Math.random()*0xffffff).toString(16); }
+  return s.slice(0,12);
+}
+function esGuessPeriod(name){
+  const low=String(name||'').toLowerCase();
+  const month=ES_MONTHS.find(m=>low.includes(m.toLowerCase()))||'';
+  const m=String(name||'').match(/(20\d{2})/);
+  return {month, year:m?m[1]:''};
+}
+function esVal(id){ return String(($(id)||{}).value||'').trim(); }
+function esInt(id){ const v=esVal(id); const n=Number(v); return isFinite(n)?Math.max(0,Math.round(n)):0; }
+function esSetInt(id,v){ const el=$(id); if(el) el.value=String(Math.max(0,Math.round(Number(v)||0))); }
+function esValues(){
+  return {y:esInt('#esCountY'),a:esInt('#esCountA'),b:esInt('#esCountB'),
+          x:esInt('#esCountX'),e:esInt('#esCountE'),f:esInt('#esCountF')};
+}
+function esSetValues(v){
+  ['y','a','b','x','e','f'].forEach(k=>esSetInt('#esCount'+k.toUpperCase(),v[k]||0));
+  esRefreshCalc();
+}
+function esRefreshCalc(){
+  const v=esValues(), c=esCalc(v);
+  const set=(id,t)=>{ const el=$(id); if(el) el.textContent=t; };
+  set('#esCalcC','C (Meter Reading): '+esPct(c.c));
+  set('#esCalcD','D (Response): '+esPct(c.d));
+  set('#esCalcSla','SLA Success (Avg of C & D): '+esPct(c.sla));
+  const errs=[];
+  if(v.a>v.y) errs.push('A cannot exceed Y.');
+  if(v.e>v.x) errs.push('E cannot exceed X.');
+  if(v.b>v.a) errs.push('B cannot exceed A.');
+  if(v.f>v.e) errs.push('F cannot exceed E.');
+  const val=$('#esValidation');
+  if(val){ val.textContent=errs.join('  |  '); val.className='es-warn'; }
+}
+function esRecalcSamples(){
+  const v=esValues();
+  esSetValues(Object.assign({},v,{a:esSampleSize(v.y),e:esSampleSize(v.x)}));
+  esImportStatus('A and E set to 0.5% of Y and X (minimum 1 when population > 0).');
+}
+function esParseSeed(){
+  const s=esVal('#esSeed');
+  if(!s) return null;
+  if(!/^-?\d+$/.test(s)){ esImportStatus('Seed must be a whole number (or leave blank).',true); return undefined; }
+  return Number(s);
+}
+function esDrawSamples(){
+  if(!ES_IMPORT){ esImportStatus('Import an ARMS-360 report before drawing a random sample.',true); return; }
+  const v=esValues();
+  const a=esSampleSize(v.y), e=esSampleSize(v.x);
+  if(a===0 && e===0){ esImportStatus('Y and X are both zero.',true); return; }
+  const seed=esParseSeed();
+  if(seed===undefined) return;
+  const groups=ES_IMPORT.classification.groups;
+  ES_IMPORT.meter_sample=esDrawSample(groups.meter,Math.min(a,v.y),seed==null?null:seed,0);
+  ES_IMPORT.response_sample=esDrawSample(groups.response,Math.min(e,v.x),seed==null?null:seed,groups.meter.length);
+  ES_IMPORT.decisions={};
+  ES_SEL={meter:new Set(),response:new Set()};
+  esRenderSamples();
+  esSetValues(Object.assign({},v,{a:ES_IMPORT.meter_sample.length,e:ES_IMPORT.response_sample.length,b:0,f:0}));
+  esImportStatus('Drew '+ES_IMPORT.meter_sample.length+' meter and '+ES_IMPORT.response_sample.length+' response sample rows'+(seed==null?'.':' (seed '+seed+').'));
+}
+function esSyncDecisionCounts(){
+  if(!ES_IMPORT) return;
+  const b=ES_IMPORT.meter_sample.filter(s=>ES_IMPORT.decisions[s.key]==='Correct').length;
+  const f=ES_IMPORT.response_sample.filter(s=>ES_IMPORT.decisions[s.key]==='Correct').length;
+  esSetValues(Object.assign(esValues(),{b,f}));
+}
+function esSampleRowValues(row){
+  const headers=Object.keys(row).filter(k=>k!=='__row__');
+  const find=(...needles)=>{
+    for(const h of headers){ const low=h.toLowerCase(); if(needles.every(n=>low.includes(n))) return String(row[h]||''); }
+    return '';
+  };
+  const consumer=find('consumer','no')||String(row.__row__||'');
+  return {consumer:consumer.slice(0,24), reason:find('reason').slice(0,28), photo:(find('photo','reading')||find('current','reading')).slice(0,16)};
+}
+function esSampleTableHtml(target,list){
+  if(!list || !list.length) return '<div class="table-wrap"><table><thead><tr><th>#</th><th class="l">Consumer No</th><th class="l">Reason</th><th class="l">Photo Reading</th><th>Verdict</th></tr></thead><tbody><tr><td colspan="5" class="empty">No sample drawn</td></tr></tbody></table></div>';
+  return '<div class="table-wrap"><table><thead><tr><th>#</th><th class="l">Consumer No</th><th class="l">Reason</th><th class="l">Photo Reading</th><th>Verdict</th></tr></thead><tbody>'+
+    list.map((s,i)=>{
+      const v=esSampleRowValues(s.row);
+      const dec=(ES_IMPORT.decisions[s.key]||'Pending');
+      const cls=dec==='Correct'?'color:#067647;font-weight:700':(dec==='Incorrect'?'color:#b42318;font-weight:700':'color:#64748b');
+      const sel=(ES_SEL[target]||new Set()).has(s.key)?' selected':'';
+      return '<tr class="es-sample-row'+sel+'" data-es-key="'+esc(s.key)+'" data-es-target="'+esc(target)+'" title="Double-click to toggle Correct / Incorrect">'+
+        '<td>'+(i+1)+'</td><td class="l">'+esc(v.consumer)+'</td><td class="l">'+esc(v.reason)+'</td><td class="l">'+esc(v.photo)+'</td>'+
+        '<td style="'+cls+'">'+esc(dec)+'</td></tr>';
+    }).join('')+'</tbody></table></div>';
+}
+function esRenderSamples(){
+  const imp=ES_IMPORT;
+  $('#esMeterSample').innerHTML=esSampleTableHtml('meter',imp?imp.meter_sample:[]);
+  $('#esResponseSample').innerHTML=esSampleTableHtml('response',imp?imp.response_sample:[]);
+  $$('.es-sample-row').forEach(tr=>{
+    const tgt=tr.dataset.esTarget, k=tr.dataset.esKey;
+    tr.onclick=()=>{
+      if(!ES_SEL[tgt]) ES_SEL[tgt]=new Set();
+      if(ES_SEL[tgt].has(k)) ES_SEL[tgt].delete(k); else ES_SEL[tgt].add(k);
+      tr.classList.toggle('selected',ES_SEL[tgt].has(k));
+    };
+    tr.ondblclick=()=>{
+      if(!ES_IMPORT) return;
+      const cur=ES_IMPORT.decisions[k];
+      ES_IMPORT.decisions[k]=(cur==='Correct')?'Incorrect':'Correct';
+      esRenderSamples(); esSyncDecisionCounts();
+    };
+  });
+}
+function esMarkSamples(verdict,target){
+  if(!ES_IMPORT){ esImportStatus('Draw a random sample first.',true); return; }
+  const list=target==='meter'?ES_IMPORT.meter_sample:ES_IMPORT.response_sample;
+  if(!list.length){ esImportStatus('No sample rows in this table.',true); return; }
+  const keys=ES_SEL[target]||new Set();
+  const chosen=list.filter(s=>keys.has(s.key));
+  if(!chosen.length){ esImportStatus('Select one or more rows in the sample table first.',true); return; }
+  chosen.forEach(s=>{ ES_IMPORT.decisions[s.key]=verdict; });
+  esRenderSamples(); esSyncDecisionCounts();
+  esImportStatus('Marked '+fmt(chosen.length)+' selected sample row(s) as '+verdict+'.');
+}
+function esSelectSamples(target){
+  if(!ES_IMPORT) return;
+  const list=target==='meter'?ES_IMPORT.meter_sample:ES_IMPORT.response_sample;
+  ES_SEL[target]=new Set(list.map(s=>s.key));
+  esRenderSamples();
+  esImportStatus('Selected all '+fmt(list.length)+' sample row(s).');
+}
+async function esLoadReport(file){
+  if(!file) return;
+  const name=file.name||'ARMS-360 report';
+  esImportStatus('Reading '+name+'…');
+  try{
+    let rawRows=[], sheetName='';
+    if(/\.csv$/i.test(name)){
+      rawRows=esParseCsv(await file.text());
+    } else if(typeof XLSX!=='undefined'){
+      const buf=await file.arrayBuffer();
+      const wb=XLSX.read(new Uint8Array(buf),{type:'array',raw:false,cellDates:false});
+      const ws=wb.Sheets[wb.SheetNames[0]]||{};
+      sheetName=wb.SheetNames[0]||'';
+      rawRows=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:false,blankrows:true});
+    } else throw new Error('Excel reader unavailable');
+    const result=esTableToResult(rawRows,name,sheetName);
+    if(!result.reason_column) throw new Error("This file does not contain a 'Reason' column. Download the 'AI E-suvidha Details' Excel report from ARMS-360 (Step 5).");
+    if(!result.rows.length) throw new Error('No data rows were found below the header.');
+    const classification=esClassifyRows(result.rows,esRules(),result.reason_column);
+    ES_IMPORT=Object.assign(result,{
+      classification, meter_sample:[], response_sample:[], decisions:{},
+      seed:null, source_input:name
+    });
+    ES_SEL={meter:new Set(),response:new Set()};
+    const y=classification.y, x=classification.x, other=classification.other;
+    esSetValues({y, x, a:esSampleSize(y), e:esSampleSize(x), b:0, f:0});
+    esRenderSamples();
+    const info='Imported '+fmt(result.rows.length)+' rows from '+(sheetName||name)+(result.header_row>1?' (header row '+result.header_row+')':'');
+    const inf=$('#esImportInfo'); if(inf) inf.textContent=info;
+    const ci=$('#esCountsInfo'); if(ci) ci.textContent='Reason column: '+result.reason_column+'  |  Excluded rows: '+fmt(other);
+    const guessed=esGuessPeriod(name);
+    const mi=$('#esMonth'), yi=$('#esYear');
+    if(guessed.month && mi && !mi.value) mi.value=guessed.month;
+    if(guessed.year && yi && !yi.value) yi.value=guessed.year;
+    esRenderReasons();
+    esImportStatus(info+' · Y='+fmt(y)+' · X='+fmt(x)+' · Excluded='+fmt(other)+' · Press "Draw Random Sample" or enter A, B, E, F manually.');
+  }catch(err){ esImportStatus('Import failed: '+err.message,true); }
+}
+function esRenderReasons(){
+  const cl=ES_IMPORT?ES_IMPORT.classification:null;
+  const box=$('#esReasonTable');
+  if(!box) return;
+  if(!cl){ box.innerHTML='<div class="empty">Reason counts will appear after importing a report.</div>'; return; }
+  const rows=[];
+  ['meter','response','other'].forEach(g=>{
+    Object.keys(cl.reason_counts[g]).forEach(reason=>rows.push({reason, group:ES_POP_LABEL[g], count:cl.reason_counts[g][reason], key:reason}));
+  });
+  rows.sort((a,b)=>b.count-a.count || (a.key<b.key?-1:(a.key>b.key?1:0)));
+  box.innerHTML='<div class="table-wrap"><table><thead><tr><th class="l">Reason (from Excel)</th><th class="l">Audit Population</th><th>Rows</th></tr></thead><tbody>'+
+    (rows.length?rows.map(r=>'<tr><td class="l">'+esc(r.reason)+'</td><td class="l">'+esc(r.group)+'</td><td>'+fmt(r.count)+'</td></tr>').join('')
+      :'<tr><td colspan="3" class="empty">No reasons found</td></tr>')+'</tbody></table></div>';
+}
+function esBuildRecord(){
+  return {
+    id:ES_EDIT_ID,
+    circle:esVal('#esCircle'), month:esVal('#esMonth'), year:esVal('#esYear'),
+    bidder:esVal('#esBidder')||ES_BIDDER_DEFAULT,
+    y:esInt('#esCountY'), a:esInt('#esCountA'), b:esInt('#esCountB'),
+    x:esInt('#esCountX'), e:esInt('#esCountE'), f:esInt('#esCountF'),
+    signature:esVal('#esSignature'), date:esVal('#esDate'),
+    seal_path:ES_SEAL_DATA||(ES_CERT_REC&&ES_CERT_REC.seal_path)||'',
+    notes:'', source_file:ES_IMPORT?ES_IMPORT.source_input:'',
+    sample_decisions:ES_IMPORT?Object.assign({},ES_IMPORT.decisions):{}
+  };
+}
+function esValidationErrors(r){
+  const errs=[];
+  if(!String(r.circle||'').trim()) errs.push('Circle name is required.');
+  if(r.y<0 || r.x<0) errs.push('Population counts (Y, X) cannot be negative.');
+  if(r.a<0 || r.b<0 || r.e<0 || r.f<0) errs.push('Sample / correct counts cannot be negative.');
+  if(r.a>r.y) errs.push('A (sample) cannot exceed Y (total meter readings).');
+  if(r.e>r.x) errs.push('E (sample) cannot exceed X (total responses).');
+  if(r.b>r.a) errs.push('B (correct meter readings) cannot exceed A.');
+  if(r.f>r.e) errs.push('F (correct responses) cannot exceed E.');
+  return errs;
+}
+function esSaveRecord(openCertificate){
+  const r=esBuildRecord();
+  const errs=esValidationErrors(r);
+  if(errs.length){ esImportStatus('Check values: '+errs.join(' | '),true); return; }
+  Object.assign(r,esCalc(r));
+  if(r.id){
+    const idx=ES_STATE.records.findIndex(x=>x.id===r.id);
+    if(idx>=0) ES_STATE.records[idx]=r; else ES_STATE.records.push(r);
+  } else {
+    r.id=esNewId();
+    ES_STATE.records.push(r);
+  }
+  ES_EDIT_ID=r.id;
+  ES_STATE.last_circle=r.circle;
+  ES_CERT_REC=r;
+  esSaveLocal(); esRenderAll();
+  esImportStatus('Saved performance record for '+r.circle+' - SLA '+esPct(r.sla));
+  if(ES_ENDPOINT.trim()) esSaveDrive();
+  else esStatus('Saved on this device · paste an Apps Script /exec URL to also save to the mapped Drive folder.');
+  if(openCertificate) esSelectSubtab('certificate');
+}
+function esResetEditor(){
+  ES_EDIT_ID=''; ES_IMPORT=null; ES_CERT_REC=null;
+  ES_SEL={meter:new Set(),response:new Set()};
+  const f=$('#esImportFile'); if(f) f.value='';
+  const inf=$('#esImportInfo'); if(inf) inf.textContent='No report imported yet.';
+  const ci=$('#esCountsInfo'); if(ci) ci.textContent='';
+  const sh=$('#esSampleHint');
+  if(sh) sh.textContent='Select rows in a sample table, then mark them. Double-click toggles a row.';
+  esSetValues({y:0,a:0,b:0,x:0,e:0,f:0});
+  esRenderReasons(); esRenderSamples();
+  esImportStatus('Editor cleared.');
+}
+function esVisibleRecords(){
+  const month=ES_FILTER.month, year=String(ES_FILTER.year||'').trim();
+  let recs=ES_STATE.records.filter(r=>(month==='All'||!month||r.month===month) && (!year||year==='All'||r.year===year));
+  if(ES_SORT.col){
+    const col=ES_SORT.col, numCols=['y','a','b','c','d','x','e','f','sla'];
+    const dir=ES_SORT.desc?-1:1;
+    recs=recs.slice().sort((p,q)=>{
+      const a=col==='source'?String(p.source_file||'').split(/[\\\/]/).pop():String(p[col]==null?'':p[col]);
+      const b=col==='source'?String(q.source_file||'').split(/[\\\/]/).pop():String(q[col]==null?'':q[col]);
+      const cmp=numCols.includes(col)?(Number(a)||0)-(Number(b)||0):a.toLowerCase().localeCompare(b.toLowerCase());
+      return cmp*dir;
+    });
+  }
+  return recs;
+}
+function esAverageSla(recs){
+  return recs.length?recs.reduce((s,r)=>s+(Number(r.sla)||esCalc(r).sla),0)/recs.length:0;
+}
+const ES_REG_COLS=[
+  {k:'circle',t:'Circle',l:true},{k:'month',t:'Month',l:true},{k:'year',t:'Year',l:true},
+  {k:'y',t:'Y'},{k:'a',t:'A'},{k:'b',t:'B'},{k:'c',t:'C %'},
+  {k:'x',t:'X'},{k:'e',t:'E'},{k:'f',t:'F'},{k:'d',t:'D %'},{k:'sla',t:'SLA %'},
+  {k:'date',t:'Date',l:true},{k:'source',t:'Source Report',l:true}
+];
+function esRenderRegister(){
+  const recs=esVisibleRecords();
+  fillSelect('esFilterMonth',['All'].concat(ES_MONTHS).map(m=>({v:m,t:m==='All'?'All':m})),ES_FILTER.month);
+  const box=$('#esRegisterTable');
+  if(box){
+    if(!recs.length){
+      box.innerHTML='<div class="empty">No circle records yet. Import a report in Tab 1 and save a record.</div>';
+    } else {
+      box.innerHTML='<div class="table-wrap"><table><thead><tr><th style="width:34px"></th>'+
+        ES_REG_COLS.map(c=>'<th class="'+(c.l?'l':'')+'" data-es-sort="'+esc(c.k)+'" style="cursor:pointer" title="Sort by '+esc(c.t)+'">'+esc(c.t)+
+          (ES_SORT.col===c.k?(ES_SORT.desc?' ▼':' ▲'):'')+'</th>').join('')+
+        '</tr></thead><tbody>'+recs.map(r=>'<tr'+(ES_EDIT_ID===r.id?' style="background:#e8f1fa"':'')+'>'+
+          '<td><input type="checkbox" class="es-row-check" value="'+esc(r.id)+'"'+(ES_SELECTED[r.id]?' checked':'')+'></td>'+
+          ES_REG_COLS.map(c=>{
+            let v;
+            if(c.k==='source') v=String(r.source_file||'').split(/[\\\/]/).pop();
+            else if(c.k==='c'||c.k==='d'||c.k==='sla') v=Number(r[c.k]!=null?r[c.k]:esCalc(r)[c.k]).toFixed(2);
+            else v=r[c.k]==null?'':r[c.k];
+            return '<td class="'+(c.l?'l':'')+'">'+esc(v)+'</td>';
+          }).join('')+'</tr>').join('')+'</tbody></table></div>';
+      box.querySelectorAll('[data-es-sort]').forEach(th=>th.onclick=()=>{
+        const col=th.dataset.esSort;
+        ES_SORT.desc=ES_SORT.col===col?!ES_SORT.desc:false;
+        ES_SORT.col=col; esRenderRegister();
+      });
+      box.querySelectorAll('.es-row-check').forEach(cb=>cb.addEventListener('change',()=>{
+        if(cb.checked) ES_SELECTED[cb.value]=true; else delete ES_SELECTED[cb.value];
+      }));
+      box.querySelectorAll('tbody tr').forEach((tr,i)=>tr.ondblclick=()=>{
+        const cb=tr.querySelector('.es-row-check'); if(cb) esLoadEdit(cb.value);
+      });
+    }
+  }
+  const fin=$('#esFinalSla'), det=$('#esFinalDetail');
+  if(fin) fin.textContent=esPct(esAverageSla(recs));
+  if(det){
+    if(recs.length){
+      const circles=new Set(recs.map(r=>r.circle)).size;
+      det.textContent='Across '+fmt(recs.length)+' certificate(s) from '+fmt(circles)+' circle(s)'+
+        (!recs.some(r=>String(r.year)>='2025')?'  |  Note: invoices require certificates from January 2025 onwards.':'');
+    } else det.textContent='No circle records yet. Import a report in Tab 1 and save a record.';
+  }
+  const dl=$('#esCircleList');
+  if(dl){
+    const circles=[...new Set(ES_STATE.records.map(r=>r.circle).concat(ES_STATE.last_circle||'').filter(Boolean))].sort();
+    dl.innerHTML=circles.map(c=>'<option value="'+esc(c)+'"></option>').join('');
+  }
+}
+function esSelectedRecords(){
+  const ids=Object.keys(ES_SELECTED).filter(k=>ES_SELECTED[k]);
+  return ES_STATE.records.filter(r=>ids.includes(r.id));
+}
+function esLoadEdit(id){
+  const rec=id?ES_STATE.records.find(r=>r.id===id):esSelectedRecords()[0];
+  if(!rec){ esImportStatus('Select one certificate row to load into the editor.',true); return; }
+  ES_EDIT_ID=rec.id;
+  const set=(s,v)=>{ const e=$(s); if(e) e.value=v||''; };
+  set('#esCircle',rec.circle); set('#esMonth',rec.month); set('#esYear',rec.year);
+  const f=$('#esImportFile'); if(f) f.value='';
+  ES_IMPORT=null;
+  ES_SEL={meter:new Set(),response:new Set()};
+  ES_SEAL_DATA=String(rec.seal_path||'').startsWith('data:')?rec.seal_path:'';
+  ES_SEAL_NAME='';
+  const inf=$('#esImportInfo'); if(inf) inf.textContent='Loaded saved record ('+rec.circle+' '+(rec.month+' '+rec.year).trim()+').';
+  const ci=$('#esCountsInfo'); if(ci) ci.textContent='';
+  ES_IMPORT={decisions:Object.assign({},rec.sample_decisions||{}), classification:{reason_counts:{}}, rows:[], headers:[], meter_sample:[], response_sample:[]};
+  esSetValues(rec); esRenderSamples(); esRenderReasons(); esRenderRegister();
+  const sh=$('#esSampleHint');
+  if(sh) sh.textContent='Loaded saved record. Re-import the Excel report and draw a sample to review individual verdicts.';
+  esSelectSubtab('import');
+  esImportStatus('Loaded '+rec.circle+' ('+(rec.month+' '+rec.year).trim()+') into the editor.');
+}
+function esOpenCertificate(id){
+  const rec=id?ES_STATE.records.find(r=>r.id===id):esSelectedRecords()[0];
+  if(!rec){ esImportStatus('Select one certificate row to preview/export.',true); return; }
+  ES_CERT_REC=rec;
+  const set=(s,v)=>{ const e=$(s); if(e) e.value=v||''; };
+  set('#esBidder',rec.bidder||ES_BIDDER_DEFAULT);
+  set('#esSignature',rec.signature||'');
+  set('#esDate',rec.date||esFmtDate());
+  ES_SEAL_DATA=String(rec.seal_path||'').startsWith('data:')?rec.seal_path:'';
+  ES_SEAL_NAME='';
+  esRenderCertificate(); esSelectSubtab('certificate');
+}
+function esDeleteSelected(){
+  const ids=esSelectedRecords().map(r=>r.id);
+  if(!ids.length){ esImportStatus('Select one or more certificate rows to delete.',true); return; }
+  ES_STATE.records=ES_STATE.records.filter(r=>!ids.includes(r.id));
+  ids.forEach(id=>delete ES_SELECTED[id]);
+  if(ids.includes(ES_EDIT_ID)) ES_EDIT_ID='';
+  if(ES_CERT_REC && ids.includes(ES_CERT_REC.id)) ES_CERT_REC=null;
+  esSaveLocal(); esRenderAll();
+  esImportStatus('Deleted '+fmt(ids.length)+' certificate record(s).');
+}
+function esFmtDate(){
+  const d=new Date();
+  return String(d.getDate()).padStart(2,'0')+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+d.getFullYear();
+}
+function esCertFields(rec){
+  return {
+    bidder:String(rec.bidder||'').trim()||"[Bidder's name]",
+    success:esPct(rec.sla),
+    y:String(rec.y||0), a:String(rec.a||0), b:String(rec.b||0), c:esPct(rec.c),
+    x:String(rec.x||0), e:String(rec.e||0), f:String(rec.f||0), d:esPct(rec.d),
+    sla:esPct(rec.sla),
+    signature:String(rec.signature||'').trim()||'[Signature]',
+    date:String(rec.date||'').trim()||'[Date]',
+    circle:String(rec.circle||'').trim()||'[Name of the circle]'
+  };
+}
+function esCurrentCertRec(){
+  const base=Object.assign({},ES_CERT_REC||esBuildRecord());
+  base.bidder=esVal('#esBidder')||base.bidder||ES_BIDDER_DEFAULT;
+  base.signature=esVal('#esSignature')||'';
+  base.date=esVal('#esDate')||esFmtDate();
+  base.seal_path=ES_SEAL_DATA||'';
+  Object.assign(base,esCalc(base));
+  return base;
+}
+function esCertImg(){
+  return ES_SEAL_DATA
+    ? '<img src="'+ES_SEAL_DATA.replace(/"/g,'&quot;')+'" alt="[Official Seal/Stamp]" class="stamp">'
+    : '<span class="placeholder">[Official Seal/Stamp]</span>';
+}
+function esCertBody(rec){
+  const f=esCertFields(rec);
+  const period=[rec.month,rec.year].filter(Boolean).join(' ').trim();
+  return '<div class="letterhead">'+
+      '<div class="org">ASSAM POWER DISTRIBUTION CO. LTD.</div>'+
+      '<div class="sub">Office of the Chief General Manager (PP&amp;D), Bijulee Bhawan, Paltan Bazar, Guwahati-781001</div>'+
+      '<div class="sub">NIT No. APDCL/CGM(PP&amp;D)/AI-eSuvidha/2023/01 dated 29.11.2023</div>'+
+    '</div>'+
+    '<div class="meta">'+esc(period)+'</div>'+
+    '<h1>Annexure-B: Performance Certificate</h1>'+
+    '<p>This certificate attests that <b>'+esc(f.bidder)+'</b> has successfully attained a success percentage of <b>'+esc(f.success)+'</b> in accordance with the performance criteria delineated in the tender clause for both meter reading and response evaluation, validating the effectiveness of the AI service provided for fetching Esuvidha readings.</p>'+
+    '<div class="section">Meter Reading Success Percentage (C):</div>'+
+    '<table>'+
+      '<tr><td>Total meter readings fetched through the API (Y)</td><td class="val">'+esc(f.y)+'</td></tr>'+
+      '<tr><td>0.5% of randomly selected meter readings from Y (A)</td><td class="val">'+esc(f.a)+'</td></tr>'+
+      '<tr><td>Total correct meter readings matching the actual readings of A (B)</td><td class="val">'+esc(f.b)+'</td></tr>'+
+      '<tr><td>Success Percentage for Meter Reading (C) = (B/A) * 100</td><td class="val">'+esc(f.c)+'</td></tr>'+
+    '</table>'+
+    '<div class="section">Response Success Percentage (D):</div>'+
+    '<table>'+
+      '<tr><td>Total responses provided through the API (X)</td><td class="val">'+esc(f.x)+'</td></tr>'+
+      '<tr><td>0.5% of randomly selected responses from X (E)</td><td class="val">'+esc(f.e)+'</td></tr>'+
+      '<tr><td>Total correct responses matching the actual meter reading of A (F)</td><td class="val">'+esc(f.f)+'</td></tr>'+
+      '<tr><td>Success Percentage for Responses (D) = (F/E) * 100</td><td class="val">'+esc(f.d)+'</td></tr>'+
+    '</table>'+
+    '<div class="section">Overall, Success Percentage for SLA:</div>'+
+    '<table><tr><td>Success Percentage (Average of C and D)</td><td class="val">'+esc(f.sla)+'</td></tr></table>'+
+    '<p style="margin-top:16px">This certificate is furnished for the purpose of submitting invoices, and I assure the accuracy of the provided information.</p>'+
+    '<table class="sign"><tr>'+
+      '<td style="width:45%">[Signature]: '+esc(f.signature)+'</td>'+
+      '<td style="width:30%">[Date]: '+esc(f.date)+'</td>'+
+      '<td style="width:25%; text-align:center">'+esCertImg()+'</td>'+
+    '</tr><tr><td colspan="3"><b>[Name of the circle]:</b> '+esc(f.circle)+'</td></tr></table>';
+}
+function esCertificateHtml(rec){
+  return '<div class="es-cert-doc">'+esCertBody(rec)+'</div>';
+}
+function esCertificatePlainText(rec){
+  const f=esCertFields(rec);
+  return 'Annexure-B: Performance Certificate\n\n'+
+    'This certificate attests that '+f.bidder+' has successfully attained a success percentage of '+f.success+' in accordance with the performance criteria delineated in the tender clause for both meter reading and response evaluation, validating the effectiveness of the AI service provided for fetching Esuvidha readings.\n\n'+
+    'Meter Reading Success Percentage (C):\n'+
+    'Total meter readings fetched through the API (Y): '+f.y+'\n'+
+    '0.5% of randomly selected meter readings from Y (A): '+f.a+'\n'+
+    'Total correct meter readings matching the actual readings of A (B): '+f.b+'\n'+
+    'Success Percentage for Meter Reading (C): '+f.c+'\n\n'+
+    'Response Success Percentage (D):\n'+
+    'Total responses provided through the API (X): '+f.x+'\n'+
+    '0.5% of randomly selected responses from X (E): '+f.e+'\n'+
+    'Total correct responses matching the actual meter reading of A (F): '+f.f+'\n'+
+    'Success Percentage for Responses (D): '+f.d+'\n\n'+
+    'Overall, Success Percentage for SLA:\n'+
+    'Success Percentage (Average of C and D): '+f.sla+'\n\n'+
+    'This certificate is furnished for the purpose of submitting invoices, and I assure the accuracy of the provided information.\n\n'+
+    '[Signature]: '+f.signature+'\n[Date]: '+f.date+'\n[Name of the circle]: '+f.circle+'\n'+
+    '[Official Seal/Stamp]: '+(rec.seal_path?'Attached':'[Official Seal/Stamp]')+'\n';
+}
+function esCertificateFullHtml(rec){
+  return '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>Performance Certificate - '+esc(esCertFields(rec).circle)+'</title>\n'+
+    '<style>\n  @page { size: A4; margin: 18mm 20mm; }\n  * { box-sizing: border-box; }\n'+
+    '  body { font-family: "Times New Roman", Georgia, serif; color: #1a1a1a; font-size: 12pt; line-height: 1.5; margin: 0; }\n'+
+    '  .letterhead { border-bottom: 2px solid #1f4e79; padding-bottom: 8px; margin-bottom: 22px; text-align: center; }\n'+
+    '  .org { font-size: 14pt; font-weight: bold; color: #1f4e79; letter-spacing: .3px; }\n  .sub { font-size: 10pt; color: #444; }\n'+
+    '  h1 { text-align: center; font-size: 14pt; margin: 0 0 18px; text-decoration: underline; }\n  p { margin: 0 0 12px; text-align: justify; }\n'+
+    '  .section { font-weight: bold; margin: 14px 0 6px; }\n  table { width: 100%; border-collapse: collapse; margin: 0 0 8px; }\n'+
+    '  td { border: 1px solid #bbb; padding: 5px 10px; font-size: 11pt; }\n  td.val { width: 120px; font-weight: bold; text-align: right; }\n'+
+    '  .sign { margin-top: 30px; width: 100%; border-collapse: collapse; }\n  .sign td { border: none; vertical-align: bottom; padding: 6px 8px; }\n'+
+    '  .stamp { max-width: 150px; max-height: 90px; display: block; }\n  .placeholder { color: #777; font-style: italic; font-size: 10pt; }\n'+
+    '  .meta { text-align: right; font-size: 10pt; color: #555; margin-bottom: 10px; }\n  @media print { .no-print { display: none; } }\n'+
+    '</style>\n</head>\n<body>\n  '+esCertBody(rec)+'\n<\\/body>\n<\\/html>\n';
+}
+function esDocxBytes(rec){
+  const f=esCertFields(rec);
+  const p=(text,opt)=>'<w:p>'+(opt&&opt.align?'<w:pPr><w:jc w:val="'+opt.align+'"/></w:pPr>':'')+
+    '<w:r><w:rPr>'+(opt&&opt.bold?'<w:b/>':'')+(opt&&opt.underline?'<w:u w:val="single"/>':'')+
+    '<w:sz w:val="'+((opt&&opt.size)||22)+'"/></w:rPr><w:t xml:space="preserve">'+_xlsxEsc(text)+'</w:t></w:r></w:p>';
+  const tbl=rows=>'<w:tbl><w:tblPr><w:tblBorders>'+
+    ['top','left','bottom','right','insideH','insideV'].map(s=>'<w:'+s+' w:val="single" w:sz="4" w:color="auto"/>').join('')+
+    '</w:tblBorders></w:tblPr>'+rows.map(r=>'<w:tr>'+r.map((c,i)=>'<w:tc>'+p(c,{align:i===1?'right':'',size:20})+'</w:tc>').join('')+'</w:tr>').join('')+'</w:tbl>';
+  const period=[rec.month,rec.year].filter(Boolean).join(' ').trim();
+  const body=[
+    p('ASSAM POWER DISTRIBUTION CO. LTD.',{align:'center',bold:true,size:26}),
+    p('Office of the Chief General Manager (PP&D), Bijulee Bhawan, Paltan Bazar, Guwahati-781001',{align:'center',size:18}),
+    p('NIT No. APDCL/CGM(PP&D)/AI-eSuvidha/2023/01 dated 29.11.2023',{align:'center',size:18}),
+    p('Annexure-B: Performance Certificate',{align:'center',bold:true,underline:true,size:26}),
+    period?p(period,{align:'right',size:18}):'',
+    p('This certificate attests that '+f.bidder+' has successfully attained a success percentage of '+f.success+' in accordance with the performance criteria delineated in the tender clause for both meter reading and response evaluation, validating the effectiveness of the AI service provided for fetching Esuvidha readings.'),
+    p('Meter Reading Success Percentage (C):',{bold:true}),
+    tbl([['Total meter readings fetched through the API (Y)',f.y],['0.5% of randomly selected meter readings from Y (A)',f.a],
+         ['Total correct meter readings matching the actual readings of A (B)',f.b],
+         ['Success Percentage for Meter Reading (C): (B/A) * 100',f.c]]),
+    p('Response Success Percentage (D):',{bold:true}),
+    tbl([['Total responses provided through the API (X)',f.x],['0.5% of randomly selected responses from X (E)',f.e],
+         ['Total correct responses matching the actual meter reading of A (F)',f.f],
+         ['Success Percentage for Responses (D): (F/E) * 100',f.d]]),
+    p('Overall, Success Percentage for SLA:',{bold:true}),
+    tbl([['Success Percentage (Average of C and D)',f.sla]]),
+    p('This certificate is furnished for the purpose of submitting invoices, and I assure the accuracy of the provided information.'),
+    p('[Signature]: '+f.signature+'        [Date]: '+f.date+'        [Official Seal/Stamp]'+(rec.seal_path?' (Attached)':'')),
+    p('[Name of the circle]: '+f.circle)
+  ].join('');
+  const doc='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+body+'<w:sectPr/></w:body></w:document>';
+  return _zipStore([
+    {name:'[Content_Types].xml',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>'},
+    {name:'_rels/.rels',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
+    {name:'word/_rels/document.xml.rels',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'},
+    {name:'word/styles.xml',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:sz w:val="22"/></w:rPr></w:rPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>'},
+    {name:'word/document.xml',data:doc}
+  ]);
+}
+function esDownloadBlob(blob,filename){
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=filename; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+function esExportCertificate(kind){
+  const rec=esCurrentCertRec();
+  const errs=esValidationErrors(rec);
+  if(errs.length){ esImportStatus('Check certificate values: '+errs.join(' | '),true); return; }
+  const base='Performance_Certificate_'+(rec.circle||'Circle')+'_'+(rec.month||'')+(rec.year||'');
+  const name=base.replace(/\s+/g,'_');
+  if(kind==='docx') esDownloadBlob(new Blob([esDocxBytes(rec)],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}),name+'.docx');
+  else if(kind==='html') esDownloadBlob(new Blob(['\ufeff'+esCertificateFullHtml(rec)],{type:'text/html;charset=utf-8'}),name+'.html');
+  else if(kind==='txt') esDownloadBlob(new Blob(['\ufeff'+esCertificatePlainText(rec)],{type:'text/plain;charset=utf-8'}),name+'.txt');
+  esImportStatus('Certificate exported ('+kind.toUpperCase()+').');
+}
+function esRenderCertificate(){
+  const box=$('#esCertificate');
+  if(!box) return;
+  const rec=esCurrentCertRec();
+  box.innerHTML=esCertificateHtml(rec);
+  const info=$('#esCertInfo');
+  if(info){
+    const period=[ES_CERT_REC&&ES_CERT_REC.month,ES_CERT_REC&&ES_CERT_REC.year].filter(Boolean).join(' ').trim();
+    info.textContent=ES_CERT_REC
+      ? 'Certificate for: '+(ES_CERT_REC.circle||'[Circle]')+' '+period+'  |  SLA: '+esPct(rec.sla)+(ES_SEAL_NAME?'  |  Seal: '+ES_SEAL_NAME:'')
+      : 'No certificate loaded. Save a record in Tab 1 or double-click a row in Tab 2.';
+  }
+}
+function esCsvCell(v){
+  const s=String(v==null?'':v);
+  return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;
+}
+function esExportCsv(){
+  const recs=esVisibleRecords().length?esVisibleRecords():ES_STATE.records;
+  if(!recs.length){ esImportStatus('Add at least one circle record first.',true); return; }
+  const headers=['Circle','Month','Year','Bidder','Y (Meter Fetched)','A (0.5% Sample)','B (Correct Meter)','C (%)',
+    'X (Responses)','E (0.5% Sample)','F (Correct Response)','D (%)','SLA Success (%)','Date','Signature','Source Report','Notes'];
+  const lines=[headers.join(',')];
+  recs.forEach(r=>lines.push([r.circle,r.month,r.year,r.bidder||ES_BIDDER_DEFAULT,r.y,r.a,r.b,esPct(r.c).replace('%',''),
+    r.x,r.e,r.f,esPct(r.d).replace('%',''),esPct(r.sla).replace('%',''),r.date,r.signature,r.source_file,r.notes].map(esCsvCell).join(',')));
+  const avg=esAverageSla(recs);
+  lines.push('');
+  lines.push(['FINAL SLA (Average of all circles)','','','','','','','','','','','',avg.toFixed(2)].map(esCsvCell).join(','));
+  esDownloadBlob(new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}),'e_suvidha_sla_summary.csv');
+  esImportStatus('Exported CSV summary to e_suvidha_sla_summary.csv.');
+}
+function esExportXlsx(){
+  const recs=esVisibleRecords();
+  const headers=['Circle','Month','Year','Bidder','Y (Meter Fetched)','A (0.5% Sample)','B (Correct Meter)','C (%)',
+    'X (Responses)','E (0.5% Sample)','F (Correct Response)','D (%)','SLA Success (%)','Date','Signature','Source Report','Notes'];
+  const rows=recs.map(r=>[r.circle,r.month,r.year,r.bidder||ES_BIDDER_DEFAULT,r.y,r.a,r.b,Number(esPct(r.c).replace('%','')),
+    r.x,r.e,r.f,Number(esPct(r.d).replace('%','')),Number(esPct(r.sla).replace('%','')),r.date,r.signature,r.source_file,r.notes]);
+  const avg=esAverageSla(recs);
+  const sheets=[
+    xlsSheetXml('CERTIFICATE REGISTER',headers,rows),
+    xlsSheetXml('SUMMARY',['Metric','Value'],[
+      ['Certificates',recs.length],['Circles',new Set(recs.map(r=>r.circle)).size],
+      ['FINAL SLA (Average of all circles)',Number(avg.toFixed(2))],['Mapped Drive Folder',ES_FOLDER_ID]]),
+    xlsSheetXml('RULES',['Group','Keywords'],[
+      ['Meter Reading (Y)',esRules().meter_keywords.join(', ')],['Response (X)',esRules().response_keywords.join(', ')]])
+  ];
+  if(ES_IMPORT && ES_IMPORT.classification && ES_IMPORT.classification.reason_counts){
+    const cl=ES_IMPORT.classification;
+    sheets.push(xlsSheetXml('REASON BREAKDOWN',['Population','Reason','Consumers'],
+      ['meter','response','other'].flatMap(cat=>Object.keys(cl.reason_counts[cat]).map(reason=>[ES_POP_LABEL[cat],reason,cl.reason_counts[cat][reason]]))));
+  }
+  xlsDownload('E_SUVIDHA_PERFORMANCE.xlsx',sheets);
+  esImportStatus('Exported '+fmt(recs.length)+' certificate record(s) to E_SUVIDHA_PERFORMANCE.xlsx.');
+}
+function esJsonp(url,timeout){
+  return new Promise((resolve,reject)=>{
+    const cb='__esCb'+(++ES_JSONP_SEQ)+'_'+Date.now();
+    const s=document.createElement('script');
+    let done=false;
+    const cleanup=()=>{ clearTimeout(timer); try{ delete window[cb]; }catch(e){ window[cb]=null; } s.remove(); };
+    const timer=setTimeout(()=>{ if(!done){ done=true; cleanup(); reject(new Error('E-Suvidha Drive load timed out')); } },timeout||20000);
+    window[cb]=data=>{ if(done) return; done=true; cleanup(); resolve(data); };
+    s.onerror=()=>{ if(!done){ done=true; cleanup(); reject(new Error('E-Suvidha Drive load failed')); } };
+    s.src=url+(url.indexOf('?')>=0?'&':'?')+'callback='+cb;
+    document.head.appendChild(s);
+  });
+}
+function esPostDirect(payload){
+  const body=JSON.stringify(payload);
+  return fetch(ES_ENDPOINT,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body})
+    .then(()=>true)
+    .catch(()=>new Promise(resolve=>{
+      const frameName='__esPost'+Date.now();
+      const frame=document.createElement('iframe'); frame.name=frameName; frame.style.display='none';
+      document.body.appendChild(frame);
+      const form=document.createElement('form'); form.method='POST'; form.action=ES_ENDPOINT;
+      form.target=frameName; form.style.display='none';
+      const input=document.createElement('input'); input.type='hidden'; input.name='payload'; input.value=body;
+      form.appendChild(input); document.body.appendChild(form); form.submit();
+      setTimeout(()=>{ form.remove(); frame.remove(); resolve(true); },2500);
+    }));
+}
+async function esSaveDrive(){
+  esSaveLocal();
+  const ep=ES_ENDPOINT.trim();
+  if(!ep){ esStatus('Saved on this device · paste an Apps Script /exec URL to also save to the mapped Drive folder.'); return; }
+  esStatus('Saving '+fmt(ES_STATE.records.length)+' certificate record(s) to the mapped Drive folder…');
+  const state=esPlainState();
+  try{
+    const r=await fetch('/api/esuvidha/save',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({endpoint:ep,state})});
+    if(r.ok){
+      const j=await r.json();
+      if(j.remote){ esStatus('Saved '+fmt(state.records.length)+' record(s) to Drive · '+new Date().toLocaleString('en-IN')); return; }
+      if(j.error) esStatus('Saved locally; Drive proxy returned: '+j.error+' — trying direct post.');
+    }
+  }catch(e){}
+  await esPostDirect({action:'save',folder_id:ES_FOLDER_ID,state});
+  esStatus('Sent '+fmt(state.records.length)+' record(s) to the Drive folder · '+new Date().toLocaleString('en-IN')+' · press “Test & Load” to confirm.');
+}
+async function esLoadDrive(){
+  const ep=ES_ENDPOINT.trim();
+  if(!ep){ esInitState(); esRenderAll(); esStatus('No /exec URL saved — showing bundled Drive snapshot and local records.'); return; }
+  esStatus('Reading E-Suvidha records from the mapped Drive folder…');
+  try{
+    const sep=ep.indexOf('?')>=0?'&':'?';
+    const res=await esJsonp(ep+sep+'action=load');
+    if(!res || !res.ok) throw new Error((res&&res.error)||'Apps Script returned an error');
+    ES_STATE=esNormaliseState(res.state||{});
+    esSaveLocal(); esRenderAll();
+    esStatus('Loaded '+fmt(ES_STATE.records.length)+' record(s) from Drive'+(res.updated_at?' · '+new Date(res.updated_at).toLocaleString('en-IN'):'')+'.');
+  }catch(err){
+    esRenderAll();
+    esStatus('Drive load failed ('+err.message+') — showing local/snapshot data.',true);
+  }
+}
+function esSelectSubtab(key){
+  ES_SUBTAB=key;
+  const map={import:'esSubImport',register:'esSubRegister',certificate:'esSubCertificate',guide:'esSubGuide'};
+  Object.keys(map).forEach(k=>{ const el=$('#'+map[k]); if(el) el.style.display=k===key?'block':'none'; });
+  $$('[data-es-subtab]').forEach(b=>b.classList.toggle('active',b.dataset.esSubtab===key));
+  if(key==='certificate') esRenderCertificate();
+  if(key==='register') esRenderRegister();
+}
+function esRenderAll(){
+  const drive=(DATA&&DATA.esuvidha)||{};
+  const hint=$('#esHint');
+  if(hint){
+    const parts=[];
+    if(drive.folder_url) parts.push('Mapped Drive folder: '+drive.folder_url);
+    if(drive.work_file_name) parts.push('Save file: '+drive.work_file_name);
+    if(drive.local_dir) parts.push('Local import: '+drive.local_dir+' ('+fmt((drive.local_reports||[]).length)+' report file(s))');
+    if(drive.updated_at) parts.push('Last Drive update: '+new Date(drive.updated_at).toLocaleString('en-IN'));
+    hint.textContent=parts.join('  ·  ');
+  }
+  const rm=$('#esRulesMeter'), rr=$('#esRulesResponse');
+  if(rm) rm.value=esRules().meter_keywords.join('\n');
+  if(rr) rr.value=esRules().response_keywords.join('\n');
+  esRefreshCalc(); esRenderReasons(); esRenderRegister(); esRenderCertificate();
+}
+function processEsuvidhaData(){
+  if(!dataPasswordGate()) return;
+  esInitState();
+  showDataOnly('esuvidhaDataWrap');
+  esRenderAll();
+  setPendingStatus('E-SUVIDHA PERFORMANCE loaded · '+fmt(ES_STATE.records.length)+' certificate record(s).');
+}
+function esBind(){
+  const btn=$('#esuvidhaDataBtn'); if(btn) btn.onclick=processEsuvidhaData;
+  $$('[data-es-subtab]').forEach(b=>b.onclick=()=>esSelectSubtab(b.dataset.esSubtab));
+  const ep=$('#esEndpointInput');
+  const saveEp=()=>{
+    const v=String((ep||{}).value||'').trim();
+    ES_ENDPOINT=v;
+    try{ v?localStorage.setItem(ES_ENDPOINT_KEY,v):localStorage.removeItem(ES_ENDPOINT_KEY); }catch(e){}
+    esStatus(v?'Apps Script /exec URL saved. Press “Test & Load” or “↻ Save to Drive”.':'Apps Script /exec URL cleared — saving on this device only.');
+    return v;
+  };
+  if($('#esEndpointSave')) $('#esEndpointSave').onclick=saveEp;
+  if($('#esEndpointTest')) $('#esEndpointTest').onclick=()=>{ saveEp(); esLoadDrive(); };
+  if($('#esDriveLoadBtn')) $('#esDriveLoadBtn').onclick=esLoadDrive;
+  if($('#esDriveSaveBtn')) $('#esDriveSaveBtn').onclick=esSaveDrive;
+  if($('#esExportXlsxBtn')) $('#esExportXlsxBtn').onclick=esExportXlsx;
+  if($('#esExportCsvBtn')) $('#esExportCsvBtn').onclick=esExportCsv;
+  if($('#esExportCsvBtn2')) $('#esExportCsvBtn2').onclick=esExportCsv;
+  ['#esCountY','#esCountA','#esCountB','#esCountX','#esCountE','#esCountF'].forEach(id=>{
+    const el=$(id); if(el) el.addEventListener('input',esRefreshCalc);
+  });
+  if($('#esRulesBtn')) $('#esRulesBtn').onclick=()=>{
+    const p=$('#esRulesPanel'); if(p) p.style.display=p.style.display==='block'?'none':'block';
+    esRenderAll();
+  };
+  if($('#esRulesCancel')) $('#esRulesCancel').onclick=()=>{ const p=$('#esRulesPanel'); if(p) p.style.display='none'; };
+  if($('#esRulesSave')) $('#esRulesSave').onclick=()=>{
+    const m=esVal('#esRulesMeter').split(/\n/).map(s=>s.trim()).filter(Boolean);
+    const r=esVal('#esRulesResponse').split(/\n/).map(s=>s.trim()).filter(Boolean);
+    if(!m.length || !r.length){ esImportStatus('Enter at least one keyword in each group.',true); return; }
+    ES_STATE.rules={meter_keywords:m,response_keywords:r};
+    esSaveLocal();
+    if(ES_IMPORT && ES_IMPORT.rows){
+      ES_IMPORT.classification=esClassifyRows(ES_IMPORT.rows,esRules(),ES_IMPORT.reason_column);
+      const cl=ES_IMPORT.classification;
+      esSetValues(Object.assign(esValues(),{y:cl.y,x:cl.x,a:esSampleSize(cl.y),e:esSampleSize(cl.x)}));
+      ES_IMPORT.meter_sample=[]; ES_IMPORT.response_sample=[]; ES_IMPORT.decisions={};
+      esRenderSamples(); esRenderReasons();
+    }
+    const p=$('#esRulesPanel'); if(p) p.style.display='none';
+    esStatus('Reason classification rules updated.');
+  };
+  if($('#esImportBtn')) $('#esImportBtn').onclick=()=>esLoadReport(($('#esImportFile')||{}).files && $('#esImportFile').files[0]);
+  if($('#esRecalcSamples')) $('#esRecalcSamples').onclick=esRecalcSamples;
+  if($('#esDrawSampleBtn')) $('#esDrawSampleBtn').onclick=esDrawSamples;
+  $$('[data-es-mark]').forEach(b=>b.onclick=()=>esMarkSamples(b.dataset.esMark,b.dataset.esTarget));
+  $$('[data-es-select]').forEach(b=>b.onclick=()=>esSelectSamples(b.dataset.esSelect));
+  if($('#esResetImportBtn')) $('#esResetImportBtn').onclick=esResetEditor;
+  if($('#esSaveRecordBtn')) $('#esSaveRecordBtn').onclick=()=>esSaveRecord(false);
+  if($('#esSaveCertBtn')) $('#esSaveCertBtn').onclick=()=>esSaveRecord(true);
+  if($('#esFilterApply')) $('#esFilterApply').onclick=()=>{
+    ES_FILTER.month=esVal('#esFilterMonth')||'All';
+    ES_FILTER.year=esVal('#esFilterYear');
+    esRenderRegister();
+  };
+  if($('#esFilterClear')) $('#esFilterClear').onclick=()=>{
+    ES_FILTER={month:'All',year:''};
+    const m=$('#esFilterMonth'), y=$('#esFilterYear');
+    if(m) m.value='All'; if(y) y.value='';
+    esRenderRegister();
+  };
+  if($('#esLoadEditBtn')) $('#esLoadEditBtn').onclick=()=>esLoadEdit();
+  if($('#esCertBtn')) $('#esCertBtn').onclick=()=>esOpenCertificate();
+  if($('#esDeleteBtn')) $('#esDeleteBtn').onclick=esDeleteSelected;
+  ['#esBidder','#esSignature','#esDate'].forEach(id=>{ const el=$(id); if(el) el.addEventListener('input',esRenderCertificate); });
+  if($('#esSealFile')) $('#esSealFile').onchange=e=>{
+    const file=e.target.files && e.target.files[0];
+    if(!file) return;
+    ES_SEAL_NAME=file.name;
+    const reader=new FileReader();
+    reader.onload=()=>{ ES_SEAL_DATA=String(reader.result||''); esRenderCertificate(); esImportStatus('Seal image attached: '+ES_SEAL_NAME); };
+    reader.readAsDataURL(file);
+  };
+  if($('#esRefreshCertBtn')) $('#esRefreshCertBtn').onclick=esRenderCertificate;
+  if($('#esPrintCertBtn')) $('#esPrintCertBtn').onclick=()=>{
+    const rec=esCurrentCertRec();
+    if(esValidationErrors(rec).length){ esImportStatus('Check certificate values first.',true); return; }
+    esRenderCertificate(); window.print();
+  };
+  if($('#esExportDocxBtn')) $('#esExportDocxBtn').onclick=()=>esExportCertificate('docx');
+  if($('#esExportHtmlBtn')) $('#esExportHtmlBtn').onclick=()=>esExportCertificate('html');
+  if($('#esExportTxtBtn')) $('#esExportTxtBtn').onclick=()=>esExportCertificate('txt');
+}
+
+
 function fmtDay(iso){
   const d=new Date(iso);
   if(isNaN(d.getTime())) return 'unknown';
@@ -3202,7 +4713,7 @@ function renderTab(tab){
   else if(tab==='revenue') renderRevenue();
   else if(tab==='billing') renderBilling();
   else if(tab==='outstanding') renderOutstanding();
-  else if(tab==='data') renderPendingData();
+  else if(tab==='data'){ renderPendingData(); esInitState(); if(S.dataSection==='esuvidhaDataWrap') esRenderAll(); }
   else if(tab==='drives') renderDrives();
   rendered[tab]=true;
   showLastUpdate(tab);
@@ -3298,8 +4809,13 @@ function bind(){
   const jjmExportC=$('#jjmExportChilapatharBtn'); if(jjmExportC) jjmExportC.onclick=()=>exportJjmEsds(['CHILAPATHAR'],'JJM_CHILAPATHAR.xlsx');
   const jjmExportJ=$('#jjmExportJonaiBtn'); if(jjmExportJ) jjmExportJ.onclick=()=>exportJjmEsds(['JONAI'],'JJM_JONAI.xlsx');
   const jjmExport4=$('#jjmExportFourTabsBtn'); if(jjmExport4) jjmExport4.onclick=()=>exportJjmFourTabs();
+  const jjmSummaryExport=$('#jjmSummaryExportBtn'); if(jjmSummaryExport) jjmSummaryExport.onclick=exportJjmStatusSummary;
+  document.querySelectorAll('#jjmViewTabs button').forEach(b=>{
+    b.onclick=()=>setJjmView(b.getAttribute('data-jjm-view'));
+  });
   const pendingX=$('#pendingExportXls');
   if(pendingX) pendingX.onclick=exportPendingXls;
+  esBind();
 
   const dm=$('#drivesMonth'); if(dm) dm.addEventListener('change', ()=>{ if(DATA) renderDrives(); });
   const de=$('#drivesExport'); if(de) de.onclick=exportDrivesXls;
@@ -3526,6 +5042,7 @@ function applyCurrentPeriodDefaults(){
 async function load(){
   const r=await fetch('/api/data');
   DATA=await r.json();
+  esInitState();
   invalidate();
   // Daily always opens on the latest date available in Drive.
   S.dailyDates=null; S.nlecDates=null;
